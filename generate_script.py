@@ -60,15 +60,29 @@ def generate_script(input_text: str) -> str:
     return response.choices[0].message.content
 
 if __name__ == "__main__":
-    input_file = sys.argv[1] if len(sys.argv) > 1 else "test-input.txt"
-    print(f"Reading input from: {input_file}\n")
+    if len(sys.argv) < 2:
+        print("Usage: python3 generate_script.py <story-name>")
+        print("Example: python3 generate_script.py db-cooper")
+        print("\nMake sure stories/<story-name>/input.txt exists first.")
+        sys.exit(1)
 
-    input_text = open(input_file).read()
+    story_name = sys.argv[1]
+    story_dir = os.path.join("stories", story_name)
+    input_path = os.path.join(story_dir, "input.txt")
+
+    if not os.path.exists(input_path):
+        print(f"Error: {input_path} not found.")
+        print(f"Create the folder and drop your article in: stories/{story_name}/input.txt")
+        sys.exit(1)
+
+    print(f"Story: {story_name}")
+    print(f"Reading input from: {input_path}\n")
+
+    input_text = open(input_path).read()
     script = generate_script(input_text)
-
     print(script)
 
-    output_file = input_file.replace(".txt", "-script.txt")
-    with open(output_file, "w") as f:
+    script_path = os.path.join(story_dir, "script.txt")
+    with open(script_path, "w") as f:
         f.write(script)
-    print(f"\nScript saved to: {output_file}")
+    print(f"\nScript saved to: {script_path}")
