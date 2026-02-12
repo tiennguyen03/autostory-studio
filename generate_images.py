@@ -7,6 +7,35 @@ from openai import OpenAI
 load_dotenv()
 
 
+# ── Node C: Reference Asset Builder ──────────────────────────────────────────
+def generate_cref_prompt(visual_bible: dict, base_style_prompt: str) -> str:
+    """Build a MidJourney prompt for generating the main character reference image."""
+    main_char = visual_bible.get("mainCharacter", {})
+    desc = main_char.get("description", "")
+    scene_insert = f"Full body portrait, {desc}, standing, neutral pose, plain dark background"
+    return base_style_prompt.replace("[INSERT SCENE HERE]", scene_insert)
+
+
+def load_refs(story_dir: str) -> dict:
+    """Load refs.json from story folder, or return empty defaults."""
+    refs_path = os.path.join(story_dir, "refs.json")
+    defaults = {"crefUrl": "", "srefUrl": "", "cw": 70, "sw": 50}
+    if os.path.exists(refs_path):
+        with open(refs_path) as f:
+            loaded = json.load(f)
+        defaults.update(loaded)
+    return defaults
+
+
+def init_refs(story_dir: str) -> str:
+    """Create a blank refs.json if it doesn't exist. Returns the path."""
+    refs_path = os.path.join(story_dir, "refs.json")
+    if not os.path.exists(refs_path):
+        with open(refs_path, "w") as f:
+            json.dump({"crefUrl": "", "srefUrl": "", "cw": 70, "sw": 50}, f, indent=2)
+    return refs_path
+
+
 # ── Node D: Image Style Loader ──────────────────────────────────────────────
 def load_style_prompt(path="prompts/image-style-prompt.txt") -> str:
     prompt = open(path).read().strip()

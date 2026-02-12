@@ -4,7 +4,10 @@ from dotenv import load_dotenv
 from openai import OpenAI
 
 from generate_script import generate_script
-from generate_images import load_style_prompt, generate_visual_bible, build_scene_prompts
+from generate_images import (
+    load_style_prompt, generate_visual_bible, build_scene_prompts,
+    generate_cref_prompt, load_refs, init_refs,
+)
 import json
 
 load_dotenv()
@@ -42,6 +45,7 @@ if __name__ == "__main__":
     print(f"=== AutoStory Pipeline: {story_name} ===\n")
 
     client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+    base_style_prompt = load_style_prompt()
 
     # ── Step 1: Generate Script ──────────────────────────────────────────
     print("Step 1: Script Generation")
@@ -54,7 +58,7 @@ if __name__ == "__main__":
     print(f"\n{script}")
     print(f"\nSaved: {script_path}")
 
-    # ── Step 2: Visual Bible ─────────────────────────────────────────────
+    # ── Step 2: Visual Bible + Character Reference Prompt ────────────────
     confirm("Visual Bible Generation")
 
     script_lines = [line.strip() for line in script.strip().split("\n") if line.strip()]
@@ -69,12 +73,44 @@ if __name__ == "__main__":
     print(json.dumps(visual_bible, indent=2))
     print(f"\nSaved: {bible_path}")
 
-    # ── Step 3: Scene Prompts ────────────────────────────────────────────
+    # Generate cref prompt
+    cref_prompt = generate_cref_prompt(visual_bible, base_style_prompt)
+    cref_prompt_path = os.path.join(story_dir, "cref-prompt.txt")
+    with open(cref_prompt_path, "w") as f:
+        f.write(cref_prompt)
+
+    print(f"\nCharacter reference prompt for MidJourney:")
+    print(f"  {cref_prompt}")
+    print(f"\nSaved: {cref_prompt_path}")
+
+    # ── Step 3: Check References ─────────────────────────────────────────
+    refs_path = init_refs(story_dir)
+    refs = load_refs(story_dir)
+
+    if refs["crefUrl"] or refs["srefUrl"]:
+        print(f"\nStep 3: References loaded from {refs_path}")
+        if refs["crefUrl"]:
+            print(f"  cref: {refs['crefUrl']} (cw: {refs['cw']})")
+        if refs["srefUrl"]:
+            print(f"  sref: {refs['srefUrl']} (sw: {refs['sw']})")
+    else:
+        print(f"\nStep 3: No references set yet.")
+        print(f"  To add character/style references:")
+        print(f"  1. Paste the cref prompt above into MidJourney")
+        print(f"  2. Copy the image URL into {refs_path}")
+        print(f"  Scene prompts will generate without --cref/--sref for now.")
+
+    # ── Step 4: Scene Prompts ────────────────────────────────────────────
     confirm("Scene Prompt Generation")
 
-    print("\nStep 3: Scene Prompts")
-    base_style_prompt = load_style_prompt()
-    scene_prompts = build_scene_prompts(client, script_lines, visual_bible, base_style_prompt)
+    print("\nStep 4: Scene Prompts")
+    scene_prompts = build_scene_prompts(
+        client, script_lines, visual_bible, base_style_prompt,
+        sref_url=refs["srefUrl"],
+        cref_url=refs["crefUrl"],
+        cw=refs["cw"],
+        sw=refs["sw"],
+    )
 
     prompts_path = os.path.join(story_dir, "scene-prompts.json")
     with open(prompts_path, "w") as f:

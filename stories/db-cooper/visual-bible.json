@@ -1,39 +1,41 @@
 {
   "mainCharacter": {
-    "name": "Dan Cooper",
-    "description": "A mysterious man in a dark suit, faceless, with a confident and enigmatic posture. He carries a briefcase ominously, embodying an air of mystery and tension."
+    "name": "D. B. Cooper",
+    "description": "A faceless man in a nondescript suit and tie, blending seamlessly with the crowd. He carries a briefcase, exuding an aura of calmness and mystery."
   },
   "secondaryCharacters": [
     {
-      "name": "Florence Schaffner",
-      "description": "A flight attendant in a 1970s airline uniform, with a composed and professional demeanor, maintaining calm under pressure."
+      "name": "FBI Agents",
+      "description": "Faceless figures in dark suits, moving with urgency and determination, their searchlights cutting through the shadows."
     }
   ],
   "locations": [
     {
-      "name": "Portland Tarmac",
-      "description": "A dreary, rain-slicked tarmac under a twilight sky, with a Boeing 727-51 parked, its silhouette stark against the fading light."
+      "name": "Portland International Airport",
+      "description": "A bustling 1970s airport with travelers in period clothing, dim lighting reflecting the cold November day."
     },
     {
-      "name": "Inside the Aircraft",
-      "description": "The dimly lit interior of a 1970s commercial airplane, with rows of seats and the hum of engines, an atmosphere thick with tension."
+      "name": "Northwest Orient Airlines Flight 305",
+      "description": "An airplane interior with a tense atmosphere, passengers in 1970s attire, dim overhead lighting."
     },
     {
       "name": "Seattle Airport",
-      "description": "An airport at night, with a sense of urgency and anticipation, lights reflecting off wet surfaces as a fuel truck stands by."
+      "description": "A dimly lit airport with a sense of urgency and tension, passengers disembarking in a hurried yet orderly fashion."
     },
     {
-      "name": "Mid-flight Sky",
-      "description": "A vast, dark sky, with the aft stairway of the plane open, a sense of endless mystery as Cooper vanishes into the night."
+      "name": "Pacific Northwest Sky",
+      "description": "A dark, ink-black sky over dense forests, evoking mystery and the unknown."
+    },
+    {
+      "name": "Columbia River",
+      "description": "A serene river setting with a ghostly atmosphere, reflecting the passage of time and mystery."
     }
   ],
   "props": [
     "briefcase",
-    "note",
+    "suit and tie",
     "parachutes",
-    "cash",
-    "tie",
-    "cigarette butts"
+    "marked bills"
   ],
   "doNot": [
     "detailed faces"
