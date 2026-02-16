@@ -4,6 +4,7 @@ from dotenv import load_dotenv
 from openai import OpenAI
 
 from generate_script import generate_script
+from generate_voiceover import generate_voiceover, load_vo_config
 from generate_images import (
     load_style_prompt, generate_visual_bible, build_scene_prompts,
     generate_cref_prompt, load_refs, init_refs,
@@ -58,12 +59,29 @@ if __name__ == "__main__":
     print(f"\n{script}")
     print(f"\nSaved: {script_path}")
 
-    # ── Step 2: Visual Bible + Character Reference Prompt ────────────────
-    confirm("Visual Bible Generation")
-
     script_lines = [line.strip() for line in script.strip().split("\n") if line.strip()]
 
-    print("\nStep 2: Visual Bible")
+    # ── Step 2: Voiceover ────────────────────────────────────────────────
+    vo_config = load_vo_config()
+
+    if not vo_config.get("voice_id"):
+        print("\nStep 2: Voiceover — skipped (no voice_id in voiceover-config.json)")
+    else:
+        confirm("Voiceover Generation")
+        print("\nStep 2: Voiceover")
+        try:
+            result = generate_voiceover(script_lines, story_dir, vo_config)
+            print(f"  Audio: {result['audio_path']}")
+            print(f"  Metadata: {result['meta_path']}")
+            print(f"  Characters used: {result['metadata']['char_count']}")
+        except Exception as e:
+            print(f"  Voiceover error: {e}")
+            print("  Continuing pipeline without voiceover...")
+
+    # ── Step 3: Visual Bible + Character Reference Prompt ────────────────
+    confirm("Visual Bible Generation")
+
+    print("\nStep 3: Visual Bible")
     visual_bible = generate_visual_bible(client, script_lines)
 
     bible_path = os.path.join(story_dir, "visual-bible.json")
@@ -83,27 +101,27 @@ if __name__ == "__main__":
     print(f"  {cref_prompt}")
     print(f"\nSaved: {cref_prompt_path}")
 
-    # ── Step 3: Check References ─────────────────────────────────────────
+    # ── Step 4: Check References ─────────────────────────────────────────
     refs_path = init_refs(story_dir)
     refs = load_refs(story_dir)
 
     if refs["crefUrl"] or refs["srefUrl"]:
-        print(f"\nStep 3: References loaded from {refs_path}")
+        print(f"\nStep 4: References loaded from {refs_path}")
         if refs["crefUrl"]:
             print(f"  cref: {refs['crefUrl']} (cw: {refs['cw']})")
         if refs["srefUrl"]:
             print(f"  sref: {refs['srefUrl']} (sw: {refs['sw']})")
     else:
-        print(f"\nStep 3: No references set yet.")
+        print(f"\nStep 4: No references set yet.")
         print(f"  To add character/style references:")
         print(f"  1. Paste the cref prompt above into MidJourney")
         print(f"  2. Copy the image URL into {refs_path}")
         print(f"  Scene prompts will generate without --cref/--sref for now.")
 
-    # ── Step 4: Scene Prompts ────────────────────────────────────────────
+    # ── Step 5: Scene Prompts ────────────────────────────────────────────
     confirm("Scene Prompt Generation")
 
-    print("\nStep 4: Scene Prompts")
+    print("\nStep 5: Scene Prompts")
     scene_prompts = build_scene_prompts(
         client, script_lines, visual_bible, base_style_prompt,
         sref_url=refs["srefUrl"],
