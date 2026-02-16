@@ -14,13 +14,6 @@ import json
 load_dotenv()
 
 
-def confirm(step_name):
-    """Ask user to confirm before proceeding to next step."""
-    response = input(f"\nProceed to: {step_name}? [Y/n] ").strip().lower()
-    if response in ("n", "no"):
-        print("Stopped.")
-        sys.exit(0)
-
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
@@ -67,7 +60,6 @@ if __name__ == "__main__":
     if not vo_config.get("voice_id"):
         print("\nStep 2: Voiceover — skipped (no voice_id in voiceover-config.json)")
     else:
-        confirm("Voiceover Generation")
         print("\nStep 2: Voiceover")
         try:
             result = generate_voiceover(script_lines, story_dir, vo_config)
@@ -79,8 +71,6 @@ if __name__ == "__main__":
             print("  Continuing pipeline without voiceover...")
 
     # ── Step 3: Visual Bible + Character Reference Prompt ────────────────
-    confirm("Visual Bible Generation")
-
     print("\nStep 3: Visual Bible")
     visual_bible = generate_visual_bible(client, script_lines)
 
@@ -119,8 +109,6 @@ if __name__ == "__main__":
         print(f"  Scene prompts will generate without --cref/--sref for now.")
 
     # ── Step 5: Scene Prompts ────────────────────────────────────────────
-    confirm("Scene Prompt Generation")
-
     print("\nStep 5: Scene Prompts")
     scene_prompts = build_scene_prompts(
         client, script_lines, visual_bible, base_style_prompt,

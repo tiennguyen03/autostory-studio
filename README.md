@@ -5,7 +5,7 @@ A pipeline that transforms articles and text into cinematic short-form video con
 ## Setup
 
 ```bash
-pip3 install python-dotenv openai requests
+pip3 install python-dotenv openai requests discord.py
 ```
 
 Create a `.env` file:
@@ -43,7 +43,7 @@ Drop your article/text into `stories/my-story/input.txt`.
 python3 main.py my-story
 ```
 
-The pipeline runs step-by-step with confirmation prompts:
+The pipeline runs all steps automatically:
 - **Step 1:** Generates a cinematic script from the input
 - **Step 2:** Generates voiceover audio via ElevenLabs
 - **Step 3:** Creates a visual bible (characters, locations, props) + a MidJourney character reference prompt
@@ -120,3 +120,52 @@ Shared prompt templates live in `prompts/`:
 - `--cref` applied only when the main character appears in a scene
 - `--sref` applied to all scenes when provided
 - Single main character only for `--cref` (by design)
+
+## Discord Production Bot
+
+A Discord bot (`bot.py`) that acts as a production console for the manual MidJourney workflow.
+
+### Bot Setup
+
+1. Set your Discord server and channel IDs in `bot-config.json`:
+```json
+{
+  "guild_id": "your-guild-id",
+  "channel_id": "your-channel-id",
+  "animation_style": "subtle documentary motion"
+}
+```
+
+2. Run the bot:
+```bash
+python3 bot.py
+```
+
+### Bot Commands
+
+| Command | Description |
+|---------|-------------|
+| `/story-load <name>` | Load a story, create a production thread, initialize `assets.json` |
+| `/story-next` | Post the next frame's MidJourney prompt in the thread |
+| `/story-status` | Show production progress (frame counts by status) |
+| `/story-set-animated <frame_id> <url>` | Set the animated clip URL for a frame |
+
+### Workflow
+
+1. Run the pipeline first: `python3 main.py my-story`
+2. `/story-load my-story` — creates a thread and loads all frames
+3. `/story-next` — posts the next frame embed with the MidJourney prompt
+4. Copy the prompt into MidJourney's `/imagine`, upscale your favorite result
+5. React with a checkmark on the upscaled image in the thread
+6. Bot captures the image URL and auto-generates an animation/motion prompt via GPT-4o Vision
+7. Repeat `/story-next` for each frame
+
+### Frame Status Flow
+
+`PENDING` → `POSTED` → `SELECTED` → `ANIM_PROMPT_READY` → `ANIMATED` → `DONE`
+
+### Output
+
+| File | Description |
+|------|-------------|
+| `assets.json` | Per-story asset tracker with frame status, image URLs, and animation prompts |
