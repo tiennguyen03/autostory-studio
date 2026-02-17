@@ -131,8 +131,7 @@ A Discord bot (`bot.py`) that acts as a production console for the manual MidJou
 ```json
 {
   "guild_id": "your-guild-id",
-  "channel_id": "your-channel-id",
-  "animation_style": "subtle documentary motion"
+  "channel_id": "your-channel-id"
 }
 ```
 
@@ -148,7 +147,6 @@ python3 bot.py
 | `/story-load <name>` | Load a story, create a production thread, initialize `assets.json` |
 | `/story-next` | Post the next frame's MidJourney prompt in the thread |
 | `/story-status` | Show production progress (frame counts by status) |
-| `/story-set-animated <frame_id> <url>` | Set the animated clip URL for a frame |
 
 ### Workflow
 
@@ -156,16 +154,19 @@ python3 bot.py
 2. `/story-load my-story` — creates a thread and loads all frames
 3. `/story-next` — posts the next frame embed with the MidJourney prompt
 4. Copy the prompt into MidJourney's `/imagine`, upscale your favorite result
-5. React with a checkmark on the upscaled image in the thread
-6. Bot captures the image URL and auto-generates an animation/motion prompt via GPT-4o Vision
-7. Repeat `/story-next` for each frame
+5. React ✅ on the upscaled image — bot captures the image URL
+   - The first selected image automatically becomes the `--sref` for all future frames
+6. Click **Animate (Low/High motion)** on the MidJourney upscale
+7. React ✅ on the generated video — bot downloads it to `stories/<name>/videos/`
+8. `/story-next` for the next frame — repeat
 
 ### Frame Status Flow
 
-`PENDING` → `POSTED` → `SELECTED` → `ANIM_PROMPT_READY` → `ANIMATED` → `DONE`
+`PENDING` → `POSTED` → `SELECTED` → `ANIMATED`
 
 ### Output
 
 | File | Description |
 |------|-------------|
-| `assets.json` | Per-story asset tracker with frame status, image URLs, and animation prompts |
+| `assets.json` | Per-story asset tracker with frame status, image URLs, and video paths |
+| `videos/` | Downloaded MidJourney video clips per frame |

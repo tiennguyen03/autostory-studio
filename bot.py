@@ -1,14 +1,13 @@
 import os
 import json
 import discord
+import aiohttp
 from discord import app_commands
 from dotenv import load_dotenv
-from openai import OpenAI
 
 load_dotenv()
 
 DISCORD_TOKEN = os.getenv("DISCORD_TOKEN")
-OPENAI_KEY = os.getenv("OPENAI_API_KEY")
 
 # Load bot config
 with open("bot-config.json") as f:
@@ -16,9 +15,6 @@ with open("bot-config.json") as f:
 
 GUILD_ID = BOT_CONFIG.get("guild_id", "")
 CHANNEL_ID = BOT_CONFIG.get("channel_id", "")
-ANIMATION_STYLE = BOT_CONFIG.get("animation_style", "subtle documentary motion")
-
-openai_client = OpenAI(api_key=OPENAI_KEY)
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -39,37 +35,14 @@ def save_assets(story_name: str, assets: list[dict]):
         json.dump(assets, f, indent=2)
 
 
-def generate_animation_prompt(image_url: str, script_line: str, scene_insert: str) -> str:
-    """Use GPT-4o Vision to generate a motion/animation prompt from the selected image."""
-    response = openai_client.chat.completions.create(
-        model="gpt-4o",
-        messages=[
-            {
-                "role": "system",
-                "content": (
-                    "You are a motion director for cinematic short videos. "
-                    "Given an illustration and its narrative context, output a single short animation/motion prompt. "
-                    "Rules:\n"
-                    "- Describe subtle, documentary-style motion (slow pan, gentle zoom, parallax, drift)\n"
-                    "- Avoid extreme or flashy effects\n"
-                    "- Keep it to 1-2 sentences max\n"
-                    "- Plain text only, no formatting or labels\n"
-                    "- Consider what movement would best serve this specific scene\n"
-                    f"- Overall style: {ANIMATION_STYLE}"
-                ),
-            },
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": f"Script line: {script_line}\nShot spec: {scene_insert}\n\nGenerate the animation prompt for this image:"},
-                    {"type": "image_url", "image_url": {"url": image_url}},
-                ],
-            },
-        ],
-        temperature=0.6,
-        max_tokens=150,
-    )
-    return response.choices[0].message.content.strip()
+async def download_video(url: str, save_path: str):
+    """Download a video file from a URL."""
+    os.makedirs(os.path.dirname(save_path), exist_ok=True)
+    async with aiohttp.ClientSession() as session:
+        async with session.get(url) as resp:
+            if resp.status == 200:
+                with open(save_path, "wb") as f:
+                    f.write(await resp.read())
 
 
 # ── Bot Setup ────────────────────────────────────────────────────────────────
@@ -82,7 +55,8 @@ bot = discord.Client(intents=intents)
 tree = app_commands.CommandTree(bot)
 
 # Track active story and thread per guild
-active_stories = {}  # guild_id -> {"story_name": str, "thread_id": int}
+# guild_id -> {"story_name": str, "thread_id": int, "sref_url": str | None}
+active_stories = {}
 
 
 @bot.event
@@ -124,7 +98,6 @@ async def story_load(interaction: discord.Interaction, story_name: str):
             "sceneInsert": sp.get("sceneInsert", ""),
             "botPromptMessageId": None,
             "selectedImageUrl": None,
-            "animPrompt": None,
             "animatedAssetUrl": None,
             "status": "PENDING",
         })
@@ -142,7 +115,11 @@ async def story_load(interaction: discord.Interaction, story_name: str):
     )
 
     guild_id = str(interaction.guild_id)
-    active_stories[guild_id] = {"story_name": story_name, "thread_id": thread.id}
+    active_stories[guild_id] = {
+        "story_name": story_name,
+        "thread_id": thread.id,
+        "sref_url": None,
+    }
 
     await interaction.followup.send(
         f"Loaded **{len(assets)}** frames for `{story_name}`.\nThread: {thread.mention}"
@@ -160,8 +137,10 @@ async def story_next(interaction: discord.Interaction):
         await interaction.followup.send("No story loaded. Use `/story-load` first.", ephemeral=True)
         return
 
-    story_name = active_stories[guild_id]["story_name"]
-    thread_id = active_stories[guild_id]["thread_id"]
+    story_info = active_stories[guild_id]
+    story_name = story_info["story_name"]
+    thread_id = story_info["thread_id"]
+    sref_url = story_info.get("sref_url")
     assets = load_assets(story_name)
 
     # Find next PENDING frame
@@ -178,6 +157,11 @@ async def story_next(interaction: discord.Interaction):
     total = len(assets)
     idx = next_frame["index"]
 
+    # Build the MJ prompt, appending --sref if we have one
+    mj_prompt = next_frame["mjPrompt"]
+    if sref_url:
+        mj_prompt += f" --sref {sref_url}"
+
     # Build embed
     embed = discord.Embed(
         title=f"[Frame {idx + 1}/{total}] {next_frame['frameId']}",
@@ -185,15 +169,13 @@ async def story_next(interaction: discord.Interaction):
         color=0x2F3136,
     )
 
-    # MJ prompt might be long, split if needed
-    mj_prompt = next_frame["mjPrompt"]
     if len(mj_prompt) <= 1024:
         embed.add_field(name="MidJourney Prompt", value=f"```{mj_prompt}```", inline=False)
     else:
         embed.add_field(name="MidJourney Prompt (1/2)", value=f"```{mj_prompt[:1000]}```", inline=False)
         embed.add_field(name="MidJourney Prompt (2/2)", value=f"```{mj_prompt[1000:]}```", inline=False)
 
-    embed.set_footer(text="Copy the prompt above into /imagine. React ✅ on your chosen upscale.")
+    embed.set_footer(text="Copy prompt into /imagine → upscale your pick → react ✅ on it.")
 
     thread = bot.get_channel(thread_id)
     if not thread:
@@ -230,41 +212,19 @@ async def story_status(interaction: discord.Interaction):
         counts[s] = counts.get(s, 0) + 1
 
     lines = [f"**{story_name}** — {len(assets)} frames"]
-    for status in ["PENDING", "POSTED", "SELECTED", "ANIM_PROMPT_READY", "ANIMATED", "DONE"]:
+    for status in ["PENDING", "POSTED", "SELECTED", "ANIMATED"]:
         count = counts.get(status, 0)
         if count > 0:
             lines.append(f"  {status}: {count}")
 
+    sref = active_stories[guild_id].get("sref_url")
+    if sref:
+        lines.append(f"\n  Style ref: set from frame 0")
+
     await interaction.followup.send("\n".join(lines))
 
 
-# ── /story set-animated ──────────────────────────────────────────────────────
-
-@tree.command(name="story-set-animated", description="Set the animated asset URL for a frame")
-@app_commands.describe(frame_id="The frame ID (e.g. db-cooper_frame_003)", url="URL of the animated clip")
-async def story_set_animated(interaction: discord.Interaction, frame_id: str, url: str):
-    await interaction.response.defer()
-
-    guild_id = str(interaction.guild_id)
-    if guild_id not in active_stories:
-        await interaction.followup.send("No story loaded.", ephemeral=True)
-        return
-
-    story_name = active_stories[guild_id]["story_name"]
-    assets = load_assets(story_name)
-
-    for frame in assets:
-        if frame["frameId"] == frame_id:
-            frame["animatedAssetUrl"] = url
-            frame["status"] = "ANIMATED"
-            save_assets(story_name, assets)
-            await interaction.followup.send(f"Updated `{frame_id}` → ANIMATED")
-            return
-
-    await interaction.followup.send(f"Frame `{frame_id}` not found.", ephemeral=True)
-
-
-# ── Reaction Handler (✅ selection capture) ──────────────────────────────────
+# ── Reaction Handler (✅ selection + video capture) ──────────────────────────
 
 @bot.event
 async def on_raw_reaction_add(payload: discord.RawReactionActionEvent):
@@ -284,17 +244,6 @@ async def on_raw_reaction_add(payload: discord.RawReactionActionEvent):
     story_name = story_info["story_name"]
     assets = load_assets(story_name)
 
-    # Find the current POSTED frame
-    current_frame = None
-    for frame in assets:
-        if frame["status"] == "POSTED":
-            current_frame = frame
-            break
-
-    if not current_frame:
-        return
-
-    # Get the message that was reacted to
     channel = bot.get_channel(payload.channel_id)
     if not channel:
         return
@@ -304,7 +253,55 @@ async def on_raw_reaction_add(payload: discord.RawReactionActionEvent):
     except discord.NotFound:
         return
 
-    # Extract image URL from message
+    # Check if message has a video attachment
+    video_url = None
+    for attachment in message.attachments:
+        if attachment.content_type and attachment.content_type.startswith("video/"):
+            video_url = attachment.url
+            break
+
+    if video_url:
+        # ── Path B: Video capture (frame should be SELECTED) ──
+        current_frame = None
+        for frame in assets:
+            if frame["status"] == "SELECTED":
+                current_frame = frame
+                break
+
+        if not current_frame:
+            await channel.send("No frame waiting for a video. Select an image first.")
+            return
+
+        # Download video
+        videos_dir = os.path.join("stories", story_name, "videos")
+        video_path = os.path.join(videos_dir, f"{current_frame['frameId']}.mp4")
+
+        await channel.send(f"Downloading video for `{current_frame['frameId']}`...")
+
+        try:
+            await download_video(video_url, video_path)
+            current_frame["animatedAssetUrl"] = video_path
+            current_frame["status"] = "ANIMATED"
+            save_assets(story_name, assets)
+            await channel.send(
+                f"Video saved for `{current_frame['frameId']}` → `{video_path}`\n"
+                f"Use `/story-next` for the next frame."
+            )
+        except Exception as e:
+            await channel.send(f"Error downloading video: {e}")
+        return
+
+    # ── Path A: Image capture (frame should be POSTED) ──
+    current_frame = None
+    for frame in assets:
+        if frame["status"] == "POSTED":
+            current_frame = frame
+            break
+
+    if not current_frame:
+        return
+
+    # Extract image URL
     image_url = None
     for attachment in message.attachments:
         if attachment.content_type and attachment.content_type.startswith("image/"):
@@ -320,32 +317,26 @@ async def on_raw_reaction_add(payload: discord.RawReactionActionEvent):
                 break
 
     if not image_url:
-        await channel.send(f"No image found on that message. React ✅ on a message with an image attachment.")
+        await channel.send("No image found on that message. React ✅ on a message with an image.")
         return
 
-    # Update frame
+    # Save image selection
     current_frame["selectedImageUrl"] = image_url
     current_frame["status"] = "SELECTED"
     save_assets(story_name, assets)
 
-    await channel.send(f"Image captured for `{current_frame['frameId']}`. Generating animation prompt...")
-
-    # Generate animation prompt via GPT-4o Vision
-    try:
-        anim_prompt = generate_animation_prompt(
-            image_url,
-            current_frame["scriptLine"],
-            current_frame.get("sceneInsert", ""),
-        )
-        current_frame["animPrompt"] = anim_prompt
-        current_frame["status"] = "ANIM_PROMPT_READY"
-        save_assets(story_name, assets)
-
+    # First selected image becomes the sref for all future frames
+    if story_info.get("sref_url") is None:
+        story_info["sref_url"] = image_url
         await channel.send(
-            f"**Animation prompt for `{current_frame['frameId']}`:**\n```{anim_prompt}```"
+            f"Image captured for `{current_frame['frameId']}` (set as style reference for future frames).\n"
+            f"Click **Animate** on MidJourney, then react ✅ on the video."
         )
-    except Exception as e:
-        await channel.send(f"Error generating animation prompt: {e}")
+    else:
+        await channel.send(
+            f"Image captured for `{current_frame['frameId']}`.\n"
+            f"Click **Animate** on MidJourney, then react ✅ on the video."
+        )
 
 
 # ── Run ──────────────────────────────────────────────────────────────────────
