@@ -5,7 +5,7 @@ A pipeline that transforms articles and text into cinematic short-form video con
 ## Setup
 
 ```bash
-pip3 install python-dotenv openai requests discord.py
+pip3 install python-dotenv openai requests discord.py aiohttp
 ```
 
 Create a `.env` file:
@@ -91,20 +91,20 @@ python3 generate_images.py my-story       # Just visual bible + scene prompts
 
 ```
 Article (input.txt)
-  ↓
-Summarize (gpt-4o-mini) → article-summary.txt
-  ↓
-Script Generation (gpt-4o) → script.txt
-  ↓
-Voiceover (ElevenLabs TTS) → voiceover.mp3
-  ↓
-Visual Bible (gpt-4o) → visual-bible.json
-  ↓
-Cref Prompt → cref-prompt.txt
-  ↓
-Context-Aware Scene Loop (gpt-4o, per-frame) → scene-prompts.json
-  ↓
-Discord Bot → MidJourney production workflow
+  |
+Summarize (gpt-4o-mini) --> article-summary.txt
+  |
+Script Generation (gpt-4o) --> script.txt
+  |
+Voiceover (ElevenLabs TTS) --> voiceover.mp3
+  |
+Visual Bible (gpt-4o) --> visual-bible.json
+  |
+Cref Prompt --> cref-prompt.txt
+  |
+Context-Aware Scene Loop (gpt-4o, per-frame) --> scene-prompts.json
+  |
+Discord Bot --> MidJourney production workflow
 ```
 
 ### Context-Aware Scene Generation
@@ -121,7 +121,7 @@ Key rules enforced:
 - Locations are restated every frame (MidJourney has no memory between prompts)
 - 12-20 concrete visual elements required per frame
 - Abstract/banned words auto-detected and regenerated
-- `doNot` list from visual bible appended as `--no` flags
+- `doNot` list from visual bible merged into a single `--no` flag
 - Every frame stands alone visually
 
 ## Prompts
@@ -133,10 +133,11 @@ Shared prompt templates live in `prompts/`:
 ## Style
 
 - Hand-drawn courtroom sketch, muted palette, faceless characters
-- MidJourney params: `--ar 9:16 --style raw --q 2 --v 6 --no text`
+- MidJourney params: `--ar 9:16 --style raw --q 2 --v 6 --no text, faces, vivid colors`
 - `--cref` applied only when the main character appears in a scene
-- `--sref` applied to all scenes when provided
+- `--sref` applied to all scenes (set automatically from the first selected frame in the bot)
 - Single main character only for `--cref` (by design)
+- Prompt avoids MidJourney content filter triggers: no "eerie", "unsettling", or "detailed faces"
 
 ## Discord Production Bot
 
@@ -154,7 +155,14 @@ A Discord bot (`bot.py`) that acts as a production console for the manual MidJou
 
 2. Enable **Message Content Intent** in the Discord Developer Portal.
 
-3. Bot permissions needed: View Channels, Send Messages, Create Public Threads, Manage Threads, Read Message History, Add Reactions.
+3. Bot permissions needed (set in Server Settings > Roles):
+   - Send Messages
+   - Send Messages in Threads
+   - Create Public Threads
+   - Manage Threads
+   - Embed Links
+   - Read Message History
+   - Add Reactions
 
 4. Run the bot:
 ```bash
@@ -166,7 +174,7 @@ python3 bot.py
 | Command | Description |
 |---------|-------------|
 | `/story-load <name>` | Load a story, create a production thread, initialize `assets.json` |
-| `/story-go` | Start paced prompt flow — posts frame 0 first (style DNA), then batches of 3 |
+| `/story-go` | Start paced prompt flow — posts frame 1 first (style DNA), then batches of 3 |
 | `/story-pause` | Pause the paced auto-posting |
 | `/story-next` | Post the next single frame prompt |
 | `/story-post-all` | Post all remaining prompts at once |
@@ -177,17 +185,21 @@ python3 bot.py
 
 1. `/story-load my-story` — creates a thread, loads all frames
 2. `/story-go` — posts **Frame 1 only** (no `--sref` yet)
-3. Copy the prompt into `/imagine`, pick from grid, upscale, react ✅ on the upscale
+3. Copy the prompt into `/imagine`, pick from grid, upscale, react with checkmark on the upscale
 4. Bot captures the image and locks it as style DNA (`--sref`) for all future frames
 5. Bot auto-posts next 3 frames with `--sref` applied
-6. Each ✅ frees a slot — bot auto-posts the next prompt (max 3 concurrent)
+6. Each checkmark frees a slot — bot auto-posts the next prompt (max 3 concurrent)
 7. Repeat until all frames are selected
-8. Click **Animate** on each upscaled image in MidJourney, react ✅ on the video to download
+8. Click **Animate** on each upscaled image in MidJourney, react with checkmark on the video to download
 
 ### Frame Status Flow
 
-`PENDING` → `POSTED` → `SELECTED` → `ANIM_READY` → `ANIMATED`
+`PENDING` -> `POSTED` -> `SELECTED` -> `ANIM_READY` -> `ANIMATED`
+
+### Thread Lookup
+
+The bot stores the thread ID in `stories/.active_state.json`. If the thread can't be found by ID (e.g. after a bot restart or cache miss), it falls back to searching the parent channel for a thread named `autostory-<story-name>`. Loading a story deletes any existing thread with the same name.
 
 ### State Persistence
 
-Active story state is saved to `stories/.active_state.json` so the bot recovers from restarts. Loading a story deletes any existing thread with the same name.
+Active story state is saved to `stories/.active_state.json` so the bot recovers from restarts. Frame-level production state (status, selected images, video paths) is saved to `stories/<name>/assets.json`.
