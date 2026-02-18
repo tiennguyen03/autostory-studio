@@ -22,6 +22,17 @@ openai_client = OpenAI(api_key=OPENAI_KEY)
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
 
+async def get_channel(channel_id: int):
+    """Get channel from cache, fall back to API fetch."""
+    ch = bot.get_channel(channel_id)
+    if ch is None:
+        try:
+            ch = await bot.fetch_channel(channel_id)
+        except discord.NotFound:
+            return None
+    return ch
+
+
 def assets_path(story_name: str) -> str:
     return os.path.join("stories", story_name, "assets.json")
 
@@ -143,7 +154,7 @@ async def story_load(interaction: discord.Interaction, story_name: str):
     save_assets(story_name, assets)
 
     # Create thread in the channel
-    channel = bot.get_channel(int(CHANNEL_ID))
+    channel = await get_channel(int(CHANNEL_ID))
     if not channel:
         await interaction.followup.send("Error: Channel not found. Check bot-config.json channel_id.", ephemeral=True)
         return
@@ -216,7 +227,7 @@ async def story_next(interaction: discord.Interaction):
 
     embed.set_footer(text="Copy prompt into /imagine → upscale your pick → react ✅ on it.")
 
-    thread = bot.get_channel(thread_id)
+    thread = await get_channel(thread_id)
     if not thread:
         await interaction.followup.send("Thread not found. Load the story again.", ephemeral=True)
         return
@@ -248,7 +259,7 @@ async def story_post_all(interaction: discord.Interaction):
     sref_url = story_info.get("sref_url")
     assets = load_assets(story_name)
 
-    thread = bot.get_channel(thread_id)
+    thread = await get_channel(thread_id)
     if not thread:
         await interaction.followup.send("Thread not found. Load the story again.", ephemeral=True)
         return
@@ -304,7 +315,7 @@ async def story_animate_all(interaction: discord.Interaction):
     thread_id = story_info["thread_id"]
     assets = load_assets(story_name)
 
-    thread = bot.get_channel(thread_id)
+    thread = await get_channel(thread_id)
     if not thread:
         await interaction.followup.send("Thread not found.", ephemeral=True)
         return
@@ -391,7 +402,7 @@ async def on_raw_reaction_add(payload: discord.RawReactionActionEvent):
     story_name = story_info["story_name"]
     assets = load_assets(story_name)
 
-    channel = bot.get_channel(payload.channel_id)
+    channel = await get_channel(payload.channel_id)
     if not channel:
         return
 
