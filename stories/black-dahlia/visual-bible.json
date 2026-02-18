@@ -1,0 +1,52 @@
+{
+  "mainCharacter": {
+    "name": "Elizabeth Short",
+    "description": "A young woman with dark, wavy hair, wearing a 1940s-style dress. She is often seen in shadowy, dimly lit environments, emphasizing her mysterious and tragic aura. Her face is obscured, focusing instead on her silhouette and attire."
+  },
+  "secondaryCharacters": [
+    {
+      "name": "Robert 'Red' Manley",
+      "description": "A man in a suit typical of the 1940s, with a fedora casting a shadow over his face. He is depicted in tense, anxious postures, often glancing over his shoulder."
+    },
+    {
+      "name": "Mark Hansen",
+      "description": "A nightclub owner dressed in a sharp, double-breasted suit, standing in a dimly lit club setting. His figure is confident, yet shrouded in mystery."
+    },
+    {
+      "name": "George Hodel",
+      "description": "An older man in a formal suit, often shown in dark, opulent interiors. His posture is composed yet sinister, with an air of secrecy."
+    },
+    {
+      "name": "Steve Hodel",
+      "description": "A determined detective in a trench coat, captured in thoughtful poses. He is frequently seen in cluttered, document-filled rooms, suggesting deep investigation."
+    }
+  ],
+  "locations": [
+    {
+      "name": "Leimert Park",
+      "description": "A vacant lot under a gloomy, overcast sky. The area is desolate, with overgrown grass and an eerie, silent ambiance."
+    },
+    {
+      "name": "Los Angeles",
+      "description": "A cityscape of the 1940s, with bustling streets and vintage cars. The skyline is often depicted at dusk, with neon lights casting long shadows."
+    },
+    {
+      "name": "Nightclub",
+      "description": "A dimly lit interior with a smoky atmosphere, featuring Art Deco elements and a small stage. Patrons are seen as silhouettes against the soft glow of ambient lighting."
+    }
+  ],
+  "props": [
+    "1940s-style dress",
+    "fedora",
+    "double-breasted suit",
+    "trench coat",
+    "vintage cars",
+    "neon lights",
+    "letters"
+  ],
+  "doNot": [
+    "detailed faces",
+    "explicit gore",
+    "modern elements"
+  ]
+}

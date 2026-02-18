@@ -1,0 +1,164 @@
+[
+  {
+    "index": 0,
+    "scriptLine": "Darkness falls over Los Angeles.",
+    "sceneInsert": "Los Angeles cityscape at dusk, vintage cars, neon lights casting shadows.",
+    "mjPrompt": "Hand-drawn courtroom sketch style illustration, muted color palette featuring dusty blues, ash grays, warm neutrals and desaturated earthy hues, visible textured pencil lines, paper grain texture prominent, semi-stylized illustration with realistic cinematic lighting but clearly hand-drawn medium. Characters are always faceless (no detailed facial features). Los Angeles cityscape at dusk, vintage cars, neon lights casting shadows.. Eerie, unsettling, cinematic atmosphere. Strict limited palette, low saturation, subtle tones only. \u2013ar 9:16 \u2013style raw \u2013q 2 \u2013v 6 \u2013no text"
+  },
+  {
+    "index": 1,
+    "scriptLine": "January 9, 1947.",
+    "sceneInsert": "Calendar page, January 1947, desk with period objects.",
+    "mjPrompt": "Hand-drawn courtroom sketch style illustration, muted color palette featuring dusty blues, ash grays, warm neutrals and desaturated earthy hues, visible textured pencil lines, paper grain texture prominent, semi-stylized illustration with realistic cinematic lighting but clearly hand-drawn medium. Characters are always faceless (no detailed facial features). Calendar page, January 1947, desk with period objects.. Eerie, unsettling, cinematic atmosphere. Strict limited palette, low saturation, subtle tones only. \u2013ar 9:16 \u2013style raw \u2013q 2 \u2013v 6 \u2013no text"
+  },
+  {
+    "index": 2,
+    "scriptLine": "Elizabeth Short, aspiring actress, disappears.",
+    "sceneInsert": "Elizabeth Short's silhouette, shadowy dimly lit environment, 1940s-style dress.",
+    "mjPrompt": "Hand-drawn courtroom sketch style illustration, muted color palette featuring dusty blues, ash grays, warm neutrals and desaturated earthy hues, visible textured pencil lines, paper grain texture prominent, semi-stylized illustration with realistic cinematic lighting but clearly hand-drawn medium. Characters are always faceless (no detailed facial features). Elizabeth Short's silhouette, shadowy dimly lit environment, 1940s-style dress.. Eerie, unsettling, cinematic atmosphere. Strict limited palette, low saturation, subtle tones only. \u2013ar 9:16 \u2013style raw \u2013q 2 \u2013v 6 \u2013no text"
+  },
+  {
+    "index": 3,
+    "scriptLine": "Last seen leaving San Diego.",
+    "sceneInsert": "Vintage train station platform, Elizabeth Short's silhouette, departing train.",
+    "mjPrompt": "Hand-drawn courtroom sketch style illustration, muted color palette featuring dusty blues, ash grays, warm neutrals and desaturated earthy hues, visible textured pencil lines, paper grain texture prominent, semi-stylized illustration with realistic cinematic lighting but clearly hand-drawn medium. Characters are always faceless (no detailed facial features). Vintage train station platform, Elizabeth Short's silhouette, departing train.. Eerie, unsettling, cinematic atmosphere. Strict limited palette, low saturation, subtle tones only. \u2013ar 9:16 \u2013style raw \u2013q 2 \u2013v 6 \u2013no text"
+  },
+  {
+    "index": 4,
+    "scriptLine": "Days pass. Silence.",
+    "sceneInsert": "Clock hands moving rapidly, day turning into night, empty streets.",
+    "mjPrompt": "Hand-drawn courtroom sketch style illustration, muted color palette featuring dusty blues, ash grays, warm neutrals and desaturated earthy hues, visible textured pencil lines, paper grain texture prominent, semi-stylized illustration with realistic cinematic lighting but clearly hand-drawn medium. Characters are always faceless (no detailed facial features). Clock hands moving rapidly, day turning into night, empty streets.. Eerie, unsettling, cinematic atmosphere. Strict limited palette, low saturation, subtle tones only. \u2013ar 9:16 \u2013style raw \u2013q 2 \u2013v 6 \u2013no text"
+  },
+  {
+    "index": 5,
+    "scriptLine": "January 15, 1947. A vacant lot in Leimert Park.",
+    "sceneInsert": "Vacant lot in Leimert Park, overcast sky, overgrown grass.",
+    "mjPrompt": "Hand-drawn courtroom sketch style illustration, muted color palette featuring dusty blues, ash grays, warm neutrals and desaturated earthy hues, visible textured pencil lines, paper grain texture prominent, semi-stylized illustration with realistic cinematic lighting but clearly hand-drawn medium. Characters are always faceless (no detailed facial features). Vacant lot in Leimert Park, overcast sky, overgrown grass.. Eerie, unsettling, cinematic atmosphere. Strict limited palette, low saturation, subtle tones only. \u2013ar 9:16 \u2013style raw \u2013q 2 \u2013v 6 \u2013no text"
+  },
+  {
+    "index": 6,
+    "scriptLine": "A gruesome discovery.",
+    "sceneInsert": "Police tape fluttering, officers examining ground, overcast sky.",
+    "mjPrompt": "Hand-drawn courtroom sketch style illustration, muted color palette featuring dusty blues, ash grays, warm neutrals and desaturated earthy hues, visible textured pencil lines, paper grain texture prominent, semi-stylized illustration with realistic cinematic lighting but clearly hand-drawn medium. Characters are always faceless (no detailed facial features). Police tape fluttering, officers examining ground, overcast sky.. Eerie, unsettling, cinematic atmosphere. Strict limited palette, low saturation, subtle tones only. \u2013ar 9:16 \u2013style raw \u2013q 2 \u2013v 6 \u2013no text"
+  },
+  {
+    "index": 7,
+    "scriptLine": "Short's body, mutilated. Bisected.",
+    "sceneInsert": "Outline of a body on the ground, surrounded by investigators, overcast sky.",
+    "mjPrompt": "Hand-drawn courtroom sketch style illustration, muted color palette featuring dusty blues, ash grays, warm neutrals and desaturated earthy hues, visible textured pencil lines, paper grain texture prominent, semi-stylized illustration with realistic cinematic lighting but clearly hand-drawn medium. Characters are always faceless (no detailed facial features). Outline of a body on the ground, surrounded by investigators, overcast sky.. Eerie, unsettling, cinematic atmosphere. Strict limited palette, low saturation, subtle tones only. \u2013ar 9:16 \u2013style raw \u2013q 2 \u2013v 6 \u2013no text"
+  },
+  {
+    "index": 8,
+    "scriptLine": "Drained of blood. A grotesque pose.",
+    "sceneInsert": "Darkened figure of a detective, examining bloodless crime scene, overcast sky.",
+    "mjPrompt": "Hand-drawn courtroom sketch style illustration, muted color palette featuring dusty blues, ash grays, warm neutrals and desaturated earthy hues, visible textured pencil lines, paper grain texture prominent, semi-stylized illustration with realistic cinematic lighting but clearly hand-drawn medium. Characters are always faceless (no detailed facial features). Darkened figure of a detective, examining bloodless crime scene, overcast sky.. Eerie, unsettling, cinematic atmosphere. Strict limited palette, low saturation, subtle tones only. \u2013ar 9:16 \u2013style raw \u2013q 2 \u2013v 6 \u2013no text"
+  },
+  {
+    "index": 9,
+    "scriptLine": "A \"Glasgow smile\" carved into her face.",
+    "sceneInsert": "Shadowed mannequin head, carved smile, dim light.",
+    "mjPrompt": "Hand-drawn courtroom sketch style illustration, muted color palette featuring dusty blues, ash grays, warm neutrals and desaturated earthy hues, visible textured pencil lines, paper grain texture prominent, semi-stylized illustration with realistic cinematic lighting but clearly hand-drawn medium. Characters are always faceless (no detailed facial features). Shadowed mannequin head, carved smile, dim light.. Eerie, unsettling, cinematic atmosphere. Strict limited palette, low saturation, subtle tones only. \u2013ar 9:16 \u2013style raw \u2013q 2 \u2013v 6 \u2013no text"
+  },
+  {
+    "index": 10,
+    "scriptLine": "The media pounces. \"The Black Dahlia.\"",
+    "sceneInsert": "Newspaper presses running, stacks of papers with bold headlines.",
+    "mjPrompt": "Hand-drawn courtroom sketch style illustration, muted color palette featuring dusty blues, ash grays, warm neutrals and desaturated earthy hues, visible textured pencil lines, paper grain texture prominent, semi-stylized illustration with realistic cinematic lighting but clearly hand-drawn medium. Characters are always faceless (no detailed facial features). Newspaper presses running, stacks of papers with bold headlines.. Eerie, unsettling, cinematic atmosphere. Strict limited palette, low saturation, subtle tones only. \u2013ar 9:16 \u2013style raw \u2013q 2 \u2013v 6 \u2013no text"
+  },
+  {
+    "index": 11,
+    "scriptLine": "Headlines scream. Sensationalism surges.",
+    "sceneInsert": "Newsstand filled with newspapers, exaggerated headlines, bustling street.",
+    "mjPrompt": "Hand-drawn courtroom sketch style illustration, muted color palette featuring dusty blues, ash grays, warm neutrals and desaturated earthy hues, visible textured pencil lines, paper grain texture prominent, semi-stylized illustration with realistic cinematic lighting but clearly hand-drawn medium. Characters are always faceless (no detailed facial features). Newsstand filled with newspapers, exaggerated headlines, bustling street.. Eerie, unsettling, cinematic atmosphere. Strict limited palette, low saturation, subtle tones only. \u2013ar 9:16 \u2013style raw \u2013q 2 \u2013v 6 \u2013no text"
+  },
+  {
+    "index": 12,
+    "scriptLine": "Letters arrive. Taunts from a supposed killer.",
+    "sceneInsert": "Pile of letters on a detective's desk, dimly lit room, trench coat visible.",
+    "mjPrompt": "Hand-drawn courtroom sketch style illustration, muted color palette featuring dusty blues, ash grays, warm neutrals and desaturated earthy hues, visible textured pencil lines, paper grain texture prominent, semi-stylized illustration with realistic cinematic lighting but clearly hand-drawn medium. Characters are always faceless (no detailed facial features). Pile of letters on a detective's desk, dimly lit room, trench coat visible.. Eerie, unsettling, cinematic atmosphere. Strict limited palette, low saturation, subtle tones only. \u2013ar 9:16 \u2013style raw \u2013q 2 \u2013v 6 \u2013no text"
+  },
+  {
+    "index": 13,
+    "scriptLine": "Chaos in the investigation.",
+    "sceneInsert": "Detectives huddled around a cluttered desk, documents scattered.",
+    "mjPrompt": "Hand-drawn courtroom sketch style illustration, muted color palette featuring dusty blues, ash grays, warm neutrals and desaturated earthy hues, visible textured pencil lines, paper grain texture prominent, semi-stylized illustration with realistic cinematic lighting but clearly hand-drawn medium. Characters are always faceless (no detailed facial features). Detectives huddled around a cluttered desk, documents scattered.. Eerie, unsettling, cinematic atmosphere. Strict limited palette, low saturation, subtle tones only. \u2013ar 9:16 \u2013style raw \u2013q 2 \u2013v 6 \u2013no text"
+  },
+  {
+    "index": 14,
+    "scriptLine": "150 suspects questioned, none charged.",
+    "sceneInsert": "Lineup of men in a police station, detectives taking notes.",
+    "mjPrompt": "Hand-drawn courtroom sketch style illustration, muted color palette featuring dusty blues, ash grays, warm neutrals and desaturated earthy hues, visible textured pencil lines, paper grain texture prominent, semi-stylized illustration with realistic cinematic lighting but clearly hand-drawn medium. Characters are always faceless (no detailed facial features). Lineup of men in a police station, detectives taking notes.. Eerie, unsettling, cinematic atmosphere. Strict limited palette, low saturation, subtle tones only. \u2013ar 9:16 \u2013style raw \u2013q 2 \u2013v 6 \u2013no text"
+  },
+  {
+    "index": 15,
+    "scriptLine": "False confessions flood in. Over 500.",
+    "sceneInsert": "Stacks of confession letters, overwhelmed detective, dim lighting.",
+    "mjPrompt": "Hand-drawn courtroom sketch style illustration, muted color palette featuring dusty blues, ash grays, warm neutrals and desaturated earthy hues, visible textured pencil lines, paper grain texture prominent, semi-stylized illustration with realistic cinematic lighting but clearly hand-drawn medium. Characters are always faceless (no detailed facial features). Stacks of confession letters, overwhelmed detective, dim lighting.. Eerie, unsettling, cinematic atmosphere. Strict limited palette, low saturation, subtle tones only. \u2013ar 9:16 \u2013style raw \u2013q 2 \u2013v 6 \u2013no text"
+  },
+  {
+    "index": 16,
+    "scriptLine": "Robert \"Red\" Manley. Last to see her alive.",
+    "sceneInsert": "Robert 'Red' Manley in a suit, fedora shadowing face, anxious posture.",
+    "mjPrompt": "Hand-drawn courtroom sketch style illustration, muted color palette featuring dusty blues, ash grays, warm neutrals and desaturated earthy hues, visible textured pencil lines, paper grain texture prominent, semi-stylized illustration with realistic cinematic lighting but clearly hand-drawn medium. Characters are always faceless (no detailed facial features). Robert 'Red' Manley in a suit, fedora shadowing face, anxious posture.. Eerie, unsettling, cinematic atmosphere. Strict limited palette, low saturation, subtle tones only. \u2013ar 9:16 \u2013style raw \u2013q 2 \u2013v 6 \u2013no text"
+  },
+  {
+    "index": 17,
+    "scriptLine": "Mark Hansen, nightclub owner. Suspected, then released.",
+    "sceneInsert": "Mark Hansen in a nightclub, double-breasted suit, dimly lit interior.",
+    "mjPrompt": "Hand-drawn courtroom sketch style illustration, muted color palette featuring dusty blues, ash grays, warm neutrals and desaturated earthy hues, visible textured pencil lines, paper grain texture prominent, semi-stylized illustration with realistic cinematic lighting but clearly hand-drawn medium. Characters are always faceless (no detailed facial features). Mark Hansen in a nightclub, double-breasted suit, dimly lit interior.. Eerie, unsettling, cinematic atmosphere. Strict limited palette, low saturation, subtle tones only. \u2013ar 9:16 \u2013style raw \u2013q 2 \u2013v 6 \u2013no text"
+  },
+  {
+    "index": 18,
+    "scriptLine": "Years later, a chilling accusation.",
+    "sceneInsert": "Calendar pages flipping, years passing, dim room with files.",
+    "mjPrompt": "Hand-drawn courtroom sketch style illustration, muted color palette featuring dusty blues, ash grays, warm neutrals and desaturated earthy hues, visible textured pencil lines, paper grain texture prominent, semi-stylized illustration with realistic cinematic lighting but clearly hand-drawn medium. Characters are always faceless (no detailed facial features). Calendar pages flipping, years passing, dim room with files.. Eerie, unsettling, cinematic atmosphere. Strict limited palette, low saturation, subtle tones only. \u2013ar 9:16 \u2013style raw \u2013q 2 \u2013v 6 \u2013no text"
+  },
+  {
+    "index": 19,
+    "scriptLine": "George Hodel, named by his own son.",
+    "sceneInsert": "George Hodel in a dark, opulent room, formal suit, composed posture.",
+    "mjPrompt": "Hand-drawn courtroom sketch style illustration, muted color palette featuring dusty blues, ash grays, warm neutrals and desaturated earthy hues, visible textured pencil lines, paper grain texture prominent, semi-stylized illustration with realistic cinematic lighting but clearly hand-drawn medium. Characters are always faceless (no detailed facial features). George Hodel in a dark, opulent room, formal suit, composed posture.. Eerie, unsettling, cinematic atmosphere. Strict limited palette, low saturation, subtle tones only. \u2013ar 9:16 \u2013style raw \u2013q 2 \u2013v 6 \u2013no text"
+  },
+  {
+    "index": 20,
+    "scriptLine": "LAPD detective Steve Hodel points the finger.",
+    "sceneInsert": "Steve Hodel in a cluttered office, trench coat, pointing at documents.",
+    "mjPrompt": "Hand-drawn courtroom sketch style illustration, muted color palette featuring dusty blues, ash grays, warm neutrals and desaturated earthy hues, visible textured pencil lines, paper grain texture prominent, semi-stylized illustration with realistic cinematic lighting but clearly hand-drawn medium. Characters are always faceless (no detailed facial features). Steve Hodel in a cluttered office, trench coat, pointing at documents.. Eerie, unsettling, cinematic atmosphere. Strict limited palette, low saturation, subtle tones only. \u2013ar 9:16 \u2013style raw \u2013q 2 \u2013v 6 \u2013no text"
+  },
+  {
+    "index": 21,
+    "scriptLine": "Recorded conversations. Eerie connections.",
+    "sceneInsert": "Reel-to-reel tape recorder, spinning reels, dimly lit room.",
+    "mjPrompt": "Hand-drawn courtroom sketch style illustration, muted color palette featuring dusty blues, ash grays, warm neutrals and desaturated earthy hues, visible textured pencil lines, paper grain texture prominent, semi-stylized illustration with realistic cinematic lighting but clearly hand-drawn medium. Characters are always faceless (no detailed facial features). Reel-to-reel tape recorder, spinning reels, dimly lit room.. Eerie, unsettling, cinematic atmosphere. Strict limited palette, low saturation, subtle tones only. \u2013ar 9:16 \u2013style raw \u2013q 2 \u2013v 6 \u2013no text"
+  },
+  {
+    "index": 22,
+    "scriptLine": "Yet, the trail goes cold.",
+    "sceneInsert": "Empty detective office, dust settling on papers, dim light through blinds.",
+    "mjPrompt": "Hand-drawn courtroom sketch style illustration, muted color palette featuring dusty blues, ash grays, warm neutrals and desaturated earthy hues, visible textured pencil lines, paper grain texture prominent, semi-stylized illustration with realistic cinematic lighting but clearly hand-drawn medium. Characters are always faceless (no detailed facial features). Empty detective office, dust settling on papers, dim light through blinds.. Eerie, unsettling, cinematic atmosphere. Strict limited palette, low saturation, subtle tones only. \u2013ar 9:16 \u2013style raw \u2013q 2 \u2013v 6 \u2013no text"
+  },
+  {
+    "index": 23,
+    "scriptLine": "A case unsolved. A city haunted.",
+    "sceneInsert": "Los Angeles skyline at night, vintage cars, neon lights, long shadows.",
+    "mjPrompt": "Hand-drawn courtroom sketch style illustration, muted color palette featuring dusty blues, ash grays, warm neutrals and desaturated earthy hues, visible textured pencil lines, paper grain texture prominent, semi-stylized illustration with realistic cinematic lighting but clearly hand-drawn medium. Characters are always faceless (no detailed facial features). Los Angeles skyline at night, vintage cars, neon lights, long shadows.. Eerie, unsettling, cinematic atmosphere. Strict limited palette, low saturation, subtle tones only. \u2013ar 9:16 \u2013style raw \u2013q 2 \u2013v 6 \u2013no text"
+  },
+  {
+    "index": 24,
+    "scriptLine": "The Black Dahlia lives on in infamy.",
+    "sceneInsert": "Newspaper clippings on a wall, 'The Black Dahlia' highlighted, dim light.",
+    "mjPrompt": "Hand-drawn courtroom sketch style illustration, muted color palette featuring dusty blues, ash grays, warm neutrals and desaturated earthy hues, visible textured pencil lines, paper grain texture prominent, semi-stylized illustration with realistic cinematic lighting but clearly hand-drawn medium. Characters are always faceless (no detailed facial features). Newspaper clippings on a wall, 'The Black Dahlia' highlighted, dim light.. Eerie, unsettling, cinematic atmosphere. Strict limited palette, low saturation, subtle tones only. \u2013ar 9:16 \u2013style raw \u2013q 2 \u2013v 6 \u2013no text"
+  },
+  {
+    "index": 25,
+    "scriptLine": "A cultural shadow cast over Los Angeles.",
+    "sceneInsert": "City streets at night, shadowy figures, neon lights reflecting on wet pavement.",
+    "mjPrompt": "Hand-drawn courtroom sketch style illustration, muted color palette featuring dusty blues, ash grays, warm neutrals and desaturated earthy hues, visible textured pencil lines, paper grain texture prominent, semi-stylized illustration with realistic cinematic lighting but clearly hand-drawn medium. Characters are always faceless (no detailed facial features). City streets at night, shadowy figures, neon lights reflecting on wet pavement.. Eerie, unsettling, cinematic atmosphere. Strict limited palette, low saturation, subtle tones only. \u2013ar 9:16 \u2013style raw \u2013q 2 \u2013v 6 \u2013no text"
+  },
+  {
+    "index": 26,
+    "scriptLine": "A legacy of fascination and fear.",
+    "sceneInsert": "Darkened silhouette of Elizabeth Short, 1940s-style dress, city skyline backdrop.",
+    "mjPrompt": "Hand-drawn courtroom sketch style illustration, muted color palette featuring dusty blues, ash grays, warm neutrals and desaturated earthy hues, visible textured pencil lines, paper grain texture prominent, semi-stylized illustration with realistic cinematic lighting but clearly hand-drawn medium. Characters are always faceless (no detailed facial features). Darkened silhouette of Elizabeth Short, 1940s-style dress, city skyline backdrop.. Eerie, unsettling, cinematic atmosphere. Strict limited palette, low saturation, subtle tones only. \u2013ar 9:16 \u2013style raw \u2013q 2 \u2013v 6 \u2013no text"
+  }
+]

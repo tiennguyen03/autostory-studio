@@ -1,30 +1,41 @@
 Write a dramatic short story in plain text for the following topic 🟨 **[INSERT TOPIC]**.
 
 The output must be:
-- One cinematic sentence per line.
+- One short line per beat.
+- Lines may be full sentences OR sharp fragments.
 - No numbering, no headings, no emojis, no section labels.
 - No explanations or meta commentary — only the script.
-- Long enough for approximately a 90-second narrated video.
+- Long enough for approximately a 60–90 second narrated video.
+- Written for high retention on short-form platforms.
 
-The story should naturally follow a 7-part narrative flow:
-- A strong visual opening with time and place.
-- Introduction of the main figure(s) with brief, clear descriptions.
-- Rising tension or early twist.
-- A major turning point or dramatic escalation.
-- Concrete actions and response.
-- A quiet or suspenseful buildup moment.
-- A powerful final consequence and identity reveal.
+CRITICAL:
+The story must be fully understandable to someone who has never heard of the case before.
+Events must unfold clearly in chronological order.
+Each line should logically build from the previous one.
 
-Use language that is:
-- Visually descriptive and image-ready.
-- Clear and accessible to a general audience.
-- Detailed enough to feel immersive and “juicy.”
-- Focused on the most important events of the story.
-- Avoiding obscure names or locations unless briefly explained in context.
+The story should naturally flow through:
+- A gripping hook in the first 3–5 lines.
+- Clear time and place early on.
+- Introduction of key figure(s) with brief role descriptors.
+- Escalating tension through specific actions.
+- At least one shocking or disturbing detail.
+- A clear turning point.
+- A strong, punchy consequence or identity reveal.
 
-If a new person or place is introduced, briefly describe who or what they are so the audience is never confused.
+Writing rules:
+- Prioritize short, punchy lines.
+- Fragments are allowed, but clarity is more important than rhythm.
+- Avoid dropping unexplained names.
+- The first time a person is introduced, briefly clarify who they are.
+- Avoid vague montage-style jumps.
+- Show cause and effect.
+- Avoid abstract commentary or philosophical conclusions.
+- Every line should feel like the next step in the same story.
 
-Tone should feel cold, cinematic, and factual — like a narrated historical documentary.
+Tone:
+Cold. Cinematic. Direct.
+No internal thoughts.
+No moralizing.
+No fluff.
 
-No internal thoughts. No fluff. No vagueness.
-Every line should feel like a frame in a storyboard.
+The script should feel intense, clear, and narratively cohesive.

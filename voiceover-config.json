@@ -1,10 +1,11 @@
 {
-  "voice_id": "Gfpl8Yo74Is0W6cPUWWT",
+  "voice_id": "MFZUKuGQUsGJPQjTS4wC",
   "model_id": "eleven_multilingual_v2",
   "output_format": "mp3_44100_128",
   "voice_settings": {
-    "stability": 0.5,
-    "similarity_boost": 0.75,
-    "style": 0.0
+    "speed": 0.90,
+    "stability": 0.60,
+    "similarity_boost": 0.20,
+    "style": 0.05
   }
 }

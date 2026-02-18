@@ -28,9 +28,41 @@ async def get_channel(channel_id: int):
     if ch is None:
         try:
             ch = await bot.fetch_channel(channel_id)
-        except discord.NotFound:
+        except (discord.NotFound, discord.Forbidden):
             return None
     return ch
+
+
+async def safe_defer(interaction: discord.Interaction, ephemeral: bool = False):
+    """Defer with error handling for expired interactions."""
+    try:
+        await interaction.response.defer(ephemeral=ephemeral)
+        return True
+    except discord.NotFound:
+        return False
+
+
+def get_story_info(guild_id: str):
+    """Get active story info, recovering from disk state file if needed."""
+    if guild_id in active_stories:
+        return active_stories[guild_id]
+
+    # Try to recover from disk
+    state_file = os.path.join("stories", ".active_state.json")
+    if os.path.exists(state_file):
+        with open(state_file) as f:
+            saved = json.load(f)
+        if guild_id in saved:
+            active_stories[guild_id] = saved[guild_id]
+            return active_stories[guild_id]
+    return None
+
+
+def save_state():
+    """Persist active_stories to disk so it survives restarts."""
+    state_file = os.path.join("stories", ".active_state.json")
+    with open(state_file, "w") as f:
+        json.dump(active_stories, f, indent=2)
 
 
 def assets_path(story_name: str) -> str:
@@ -104,8 +136,95 @@ bot = discord.Client(intents=intents)
 tree = app_commands.CommandTree(bot)
 
 # Track active story and thread per guild
-# guild_id -> {"story_name": str, "thread_id": int, "sref_url": str | None}
+# guild_id -> {"story_name": str, "thread_id": int, "sref_url": str | None, "paced": bool}
 active_stories = {}
+
+MAX_CONCURRENT = 3
+
+
+async def post_frame_prompt(thread, frame, total, sref_url, story_name, assets):
+    """Post a single frame prompt to the thread. Returns the sent message."""
+    idx = frame["index"]
+    mj_prompt = frame["mjPrompt"]
+    if sref_url:
+        mj_prompt += f" --sref {sref_url}"
+
+    # Count progress
+    done = sum(1 for f in assets if f["status"] in ("SELECTED", "ANIM_READY", "ANIMATED"))
+    in_flight = sum(1 for f in assets if f["status"] == "POSTED")
+
+    embed = discord.Embed(
+        title=f"[Frame {idx + 1}/{total}] {frame['frameId']}",
+        description=frame["scriptLine"],
+        color=0x2F3136,
+    )
+
+    if len(mj_prompt) <= 1024:
+        embed.add_field(name="MidJourney Prompt", value=f"```{mj_prompt}```", inline=False)
+    else:
+        embed.add_field(name="MidJourney Prompt (1/2)", value=f"```{mj_prompt[:1000]}```", inline=False)
+        embed.add_field(name="MidJourney Prompt (2/2)", value=f"```{mj_prompt[1000:]}```", inline=False)
+
+    embed.set_footer(text=f"Queue: {in_flight + 1}/{MAX_CONCURRENT} | Done: {done}/{total} | Copy into /imagine, upscale, react ✅")
+
+    msg = await thread.send(embed=embed)
+
+    frame["botPromptMessageId"] = str(msg.id)
+    frame["status"] = "POSTED"
+    save_assets(story_name, assets)
+    return msg
+
+
+async def auto_post_next(guild_id: str):
+    """If paced mode is on, post the next prompt(s) if there's capacity."""
+    story_info = active_stories.get(guild_id)
+    if not story_info or not story_info.get("paced"):
+        return
+
+    story_name = story_info["story_name"]
+    sref_url = story_info.get("sref_url")
+    assets = load_assets(story_name)
+
+    thread = await get_channel(story_info["thread_id"])
+    if not thread:
+        return
+
+    # Check if all pending frames are done
+    pending = [f for f in assets if f["status"] == "PENDING"]
+    in_flight = sum(1 for f in assets if f["status"] == "POSTED")
+
+    if not pending and in_flight == 0:
+        all_done = all(f["status"] in ("SELECTED", "ANIM_READY", "ANIMATED") for f in assets)
+        if all_done:
+            story_info["paced"] = False
+            await thread.send("All frames selected! Use `/story-animate-all` or click **Animate** on each image in MidJourney.")
+        return
+
+    if not pending:
+        return
+
+    # If sref just got set from frame 0, announce and fill up to MAX_CONCURRENT
+    if sref_url and in_flight == 0:
+        await thread.send(f"Style DNA locked. Posting prompts with `--sref` applied...")
+
+    total = len(assets)
+    # Re-read assets since post_frame_prompt modifies them
+    while True:
+        assets = load_assets(story_name)
+        in_flight = sum(1 for f in assets if f["status"] == "POSTED")
+        if in_flight >= MAX_CONCURRENT:
+            break
+
+        next_frame = None
+        for frame in assets:
+            if frame["status"] == "PENDING":
+                next_frame = frame
+                break
+
+        if not next_frame:
+            break
+
+        await post_frame_prompt(thread, next_frame, total, sref_url, story_name, assets)
 
 
 @bot.event
@@ -124,7 +243,8 @@ async def on_ready():
 @tree.command(name="story-load", description="Load a story and create a production thread")
 @app_commands.describe(story_name="Name of the story folder under stories/")
 async def story_load(interaction: discord.Interaction, story_name: str):
-    await interaction.response.defer()
+    if not await safe_defer(interaction):
+        return
 
     story_dir = os.path.join("stories", story_name)
     prompts_file = os.path.join(story_dir, "scene-prompts.json")
@@ -153,23 +273,50 @@ async def story_load(interaction: discord.Interaction, story_name: str):
         })
     save_assets(story_name, assets)
 
+    guild_id = str(interaction.guild_id)
+
     # Create thread in the channel
     channel = await get_channel(int(CHANNEL_ID))
     if not channel:
         await interaction.followup.send("Error: Channel not found. Check bot-config.json channel_id.", ephemeral=True)
         return
 
+    # Delete any existing autostory threads for this story (and old tracked thread)
+    thread_name = f"autostory-{story_name}"
+    try:
+        archived = [t async for t in channel.archived_threads()]
+    except Exception:
+        archived = []
+    all_threads = list(channel.threads) + archived
+    for t in all_threads:
+        if t.name == thread_name:
+            try:
+                await t.delete()
+            except Exception:
+                pass
+
+    # Also delete the previously tracked thread if it's a different name
+    if guild_id in active_stories:
+        old_thread_id = active_stories[guild_id].get("thread_id")
+        if old_thread_id:
+            old_thread = await get_channel(old_thread_id)
+            if old_thread and old_thread.name != thread_name:
+                try:
+                    await old_thread.delete()
+                except Exception:
+                    pass
+
     thread = await channel.create_thread(
-        name=f"autostory-{story_name}",
+        name=thread_name,
         type=discord.ChannelType.public_thread,
     )
-
-    guild_id = str(interaction.guild_id)
     active_stories[guild_id] = {
         "story_name": story_name,
         "thread_id": thread.id,
         "sref_url": None,
+        "paced": False,
     }
+    save_state()
 
     await interaction.followup.send(
         f"Loaded **{len(assets)}** frames for `{story_name}`.\nThread: {thread.mention}"
@@ -180,20 +327,19 @@ async def story_load(interaction: discord.Interaction, story_name: str):
 
 @tree.command(name="story-next", description="Post the next frame prompt in the story thread")
 async def story_next(interaction: discord.Interaction):
-    await interaction.response.defer(ephemeral=True)
-
-    guild_id = str(interaction.guild_id)
-    if guild_id not in active_stories:
-        await interaction.followup.send("No story loaded. Use `/story-load` first.", ephemeral=True)
+    if not await safe_defer(interaction, ephemeral=True):
         return
 
-    story_info = active_stories[guild_id]
+    guild_id = str(interaction.guild_id)
+    story_info = get_story_info(guild_id)
+    if not story_info:
+        await interaction.followup.send("No story loaded. Use `/story-load` first.", ephemeral=True)
+        return
     story_name = story_info["story_name"]
     thread_id = story_info["thread_id"]
     sref_url = story_info.get("sref_url")
     assets = load_assets(story_name)
 
-    # Find next PENDING frame
     next_frame = None
     for frame in assets:
         if frame["status"] == "PENDING":
@@ -204,56 +350,28 @@ async def story_next(interaction: discord.Interaction):
         await interaction.followup.send("All frames have been posted!", ephemeral=True)
         return
 
-    total = len(assets)
-    idx = next_frame["index"]
-
-    # Build the MJ prompt, appending --sref if we have one
-    mj_prompt = next_frame["mjPrompt"]
-    if sref_url:
-        mj_prompt += f" --sref {sref_url}"
-
-    # Build embed
-    embed = discord.Embed(
-        title=f"[Frame {idx + 1}/{total}] {next_frame['frameId']}",
-        description=next_frame["scriptLine"],
-        color=0x2F3136,
-    )
-
-    if len(mj_prompt) <= 1024:
-        embed.add_field(name="MidJourney Prompt", value=f"```{mj_prompt}```", inline=False)
-    else:
-        embed.add_field(name="MidJourney Prompt (1/2)", value=f"```{mj_prompt[:1000]}```", inline=False)
-        embed.add_field(name="MidJourney Prompt (2/2)", value=f"```{mj_prompt[1000:]}```", inline=False)
-
-    embed.set_footer(text="Copy prompt into /imagine → upscale your pick → react ✅ on it.")
-
     thread = await get_channel(thread_id)
     if not thread:
         await interaction.followup.send("Thread not found. Load the story again.", ephemeral=True)
         return
 
-    msg = await thread.send(embed=embed)
-
-    # Update assets
-    next_frame["botPromptMessageId"] = str(msg.id)
-    next_frame["status"] = "POSTED"
-    save_assets(story_name, assets)
-
-    await interaction.followup.send(f"Posted Frame {idx + 1}/{total} in thread.", ephemeral=True)
+    total = len(assets)
+    await post_frame_prompt(thread, next_frame, total, sref_url, story_name, assets)
+    await interaction.followup.send(f"Posted Frame {next_frame['index'] + 1}/{total} in thread.", ephemeral=True)
 
 
 # ── /story post-all ──────────────────────────────────────────────────────────
 
 @tree.command(name="story-post-all", description="Post all remaining frame prompts at once")
 async def story_post_all(interaction: discord.Interaction):
-    await interaction.response.defer(ephemeral=True)
-
-    guild_id = str(interaction.guild_id)
-    if guild_id not in active_stories:
-        await interaction.followup.send("No story loaded. Use `/story-load` first.", ephemeral=True)
+    if not await safe_defer(interaction, ephemeral=True):
         return
 
-    story_info = active_stories[guild_id]
+    guild_id = str(interaction.guild_id)
+    story_info = get_story_info(guild_id)
+    if not story_info:
+        await interaction.followup.send("No story loaded. Use `/story-load` first.", ephemeral=True)
+        return
     story_name = story_info["story_name"]
     thread_id = story_info["thread_id"]
     sref_url = story_info.get("sref_url")
@@ -270,40 +388,95 @@ async def story_post_all(interaction: discord.Interaction):
     for frame in assets:
         if frame["status"] != "PENDING":
             continue
-
-        idx = frame["index"]
-        mj_prompt = frame["mjPrompt"]
-        if sref_url:
-            mj_prompt += f" --sref {sref_url}"
-
-        embed = discord.Embed(
-            title=f"[Frame {idx + 1}/{total}] {frame['frameId']}",
-            description=frame["scriptLine"],
-            color=0x2F3136,
-        )
-
-        if len(mj_prompt) <= 1024:
-            embed.add_field(name="MidJourney Prompt", value=f"```{mj_prompt}```", inline=False)
-        else:
-            embed.add_field(name="MidJourney Prompt (1/2)", value=f"```{mj_prompt[:1000]}```", inline=False)
-            embed.add_field(name="MidJourney Prompt (2/2)", value=f"```{mj_prompt[1000:]}```", inline=False)
-
-        embed.set_footer(text=f"React ✅ on your upscaled image for this frame.")
-
-        msg = await thread.send(embed=embed)
-        frame["botPromptMessageId"] = str(msg.id)
-        frame["status"] = "POSTED"
+        await post_frame_prompt(thread, frame, total, sref_url, story_name, assets)
         posted += 1
 
-    save_assets(story_name, assets)
     await interaction.followup.send(f"Posted {posted} frame prompts in thread. Batch generate them all!", ephemeral=True)
+
+
+# ── /story go (paced prompt workflow) ─────────────────────────────────────────
+
+@tree.command(name="story-go", description="Start paced prompt flow — posts up to 3 at a time, auto-advances on ✅")
+async def story_go(interaction: discord.Interaction):
+    if not await safe_defer(interaction, ephemeral=True):
+        return
+
+    guild_id = str(interaction.guild_id)
+    story_info = get_story_info(guild_id)
+    if not story_info:
+        await interaction.followup.send("No story loaded. Use `/story-load` first.", ephemeral=True)
+        return
+    story_name = story_info["story_name"]
+    thread_id = story_info["thread_id"]
+    sref_url = story_info.get("sref_url")
+    assets = load_assets(story_name)
+
+    thread = await get_channel(thread_id)
+    if not thread:
+        await interaction.followup.send("Thread not found. Load the story again.", ephemeral=True)
+        return
+
+    # Enable paced mode
+    story_info["paced"] = True
+
+    pending = [f for f in assets if f["status"] == "PENDING"]
+    if not pending:
+        await interaction.followup.send("No pending frames to post.", ephemeral=True)
+        return
+
+    total = len(assets)
+    posted = 0
+
+    if not sref_url:
+        # No style ref yet — post only 1 frame so user can set the DNA
+        frame = pending[0]
+        await post_frame_prompt(thread, frame, total, sref_url, story_name, assets)
+        posted = 1
+        await interaction.followup.send(
+            f"Posted Frame 1 — this sets the style DNA for all other frames.\n"
+            f"`/imagine` it, upscale your pick, react ✅. Then I'll batch the rest with `--sref`.",
+            ephemeral=True,
+        )
+    else:
+        # sref already set — post up to MAX_CONCURRENT
+        in_flight = sum(1 for f in assets if f["status"] == "POSTED")
+        for frame in pending:
+            if in_flight >= MAX_CONCURRENT:
+                break
+            await post_frame_prompt(thread, frame, total, sref_url, story_name, assets)
+            in_flight += 1
+            posted += 1
+
+        remaining = sum(1 for f in assets if f["status"] == "PENDING")
+        await interaction.followup.send(
+            f"Paced mode ON — posted {posted} prompts ({remaining} queued). "
+            f"React ✅ on your picks and I'll keep feeding you prompts.",
+            ephemeral=True,
+        )
+
+
+@tree.command(name="story-pause", description="Pause the paced prompt flow")
+async def story_pause(interaction: discord.Interaction):
+    if not await safe_defer(interaction, ephemeral=True):
+        return
+
+    guild_id = str(interaction.guild_id)
+    story_info = get_story_info(guild_id)
+    if not story_info:
+        await interaction.followup.send("No story loaded.", ephemeral=True)
+        return
+
+    story_info["paced"] = False
+    save_state()
+    await interaction.followup.send("Paced mode OFF. Use `/story-go` to resume.", ephemeral=True)
 
 
 # ── /story animate-all ───────────────────────────────────────────────────────
 
 @tree.command(name="story-animate-all", description="Generate animation prompts for all selected frames via GPT-4o Vision")
 async def story_animate_all(interaction: discord.Interaction):
-    await interaction.response.defer()
+    if not await safe_defer(interaction):
+        return
 
     guild_id = str(interaction.guild_id)
     if guild_id not in active_stories:
@@ -354,14 +527,16 @@ async def story_animate_all(interaction: discord.Interaction):
 
 @tree.command(name="story-status", description="Show production progress for the active story")
 async def story_status(interaction: discord.Interaction):
-    await interaction.response.defer()
+    if not await safe_defer(interaction):
+        return
 
     guild_id = str(interaction.guild_id)
-    if guild_id not in active_stories:
+    story_info = get_story_info(guild_id)
+    if not story_info:
         await interaction.followup.send("No story loaded.", ephemeral=True)
         return
 
-    story_name = active_stories[guild_id]["story_name"]
+    story_name = story_info["story_name"]
     assets = load_assets(story_name)
 
     counts = {}
@@ -375,9 +550,10 @@ async def story_status(interaction: discord.Interaction):
         if count > 0:
             lines.append(f"  {status}: {count}")
 
-    sref = active_stories[guild_id].get("sref_url")
-    if sref:
+    if story_info.get("sref_url"):
         lines.append(f"\n  Style ref: set from frame 0")
+    if story_info.get("paced"):
+        lines.append(f"  Paced mode: ON")
 
     await interaction.followup.send("\n".join(lines))
 
@@ -392,10 +568,10 @@ async def on_raw_reaction_add(payload: discord.RawReactionActionEvent):
         return
 
     guild_id = str(payload.guild_id)
-    if guild_id not in active_stories:
+    story_info = get_story_info(guild_id)
+    if not story_info:
         return
 
-    story_info = active_stories[guild_id]
     if payload.channel_id != story_info["thread_id"]:
         return
 
@@ -483,11 +659,15 @@ async def on_raw_reaction_add(payload: discord.RawReactionActionEvent):
     # First selected image becomes the sref for all future frames
     if story_info.get("sref_url") is None:
         story_info["sref_url"] = image_url
+        save_state()
         await channel.send(
             f"Image captured for `{current_frame['frameId']}` (set as style reference for future frames)."
         )
     else:
         await channel.send(f"Image captured for `{current_frame['frameId']}`.")
+
+    # Auto-post next prompt if paced mode is on
+    await auto_post_next(guild_id)
 
 
 # ── Run ──────────────────────────────────────────────────────────────────────

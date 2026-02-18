@@ -1,7 +1,7 @@
 {
-  "voice_id": "Gfpl8Yo74Is0W6cPUWWT",
+  "voice_id": "MFZUKuGQUsGJPQjTS4wC",
   "model_id": "eleven_multilingual_v2",
   "output_format": "mp3_44100_128",
-  "line_count": 11,
-  "char_count": 1215
+  "line_count": 27,
+  "char_count": 990
 }

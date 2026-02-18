@@ -66,11 +66,15 @@ def generate_voiceover(script_lines: list[str], story_dir: str, config: dict) ->
         "Content-Type": "application/json",
     }
     params = {"output_format": config.get("output_format", "mp3_44100_128")}
+    voice_settings = dict(config.get("voice_settings", DEFAULT_CONFIG["voice_settings"]))
+    speed = voice_settings.pop("speed", None)
     body = {
         "text": prepared_text,
         "model_id": config.get("model_id", "eleven_multilingual_v2"),
-        "voice_settings": config.get("voice_settings", DEFAULT_CONFIG["voice_settings"]),
+        "voice_settings": voice_settings,
     }
+    if speed is not None:
+        body["speed"] = speed
 
     # Retry with backoff for rate limits
     for attempt in range(3):
