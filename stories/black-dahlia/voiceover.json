@@ -2,6 +2,6 @@
   "voice_id": "MFZUKuGQUsGJPQjTS4wC",
   "model_id": "eleven_multilingual_v2",
   "output_format": "mp3_44100_128",
-  "line_count": 27,
-  "char_count": 990
+  "line_count": 25,
+  "char_count": 1102
 }

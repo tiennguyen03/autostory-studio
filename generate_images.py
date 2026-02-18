@@ -270,18 +270,39 @@ def build_scene_prompts(
         # Phase 6: Build final MidJourney prompt
         mj_prompt = base_style_prompt.replace("[INSERT SCENE HERE]", scene_insert)
 
-        # Phase 7: Append doNot constraints
-        if no_flags:
-            # Merge with existing --no in base prompt
-            if "--no " in mj_prompt:
-                # Append items to existing --no
-                mj_prompt = mj_prompt.rstrip()
+        # Phase 7: Merge doNot constraints into single --no flag
+        # Handle both en-dash (–) and double-hyphen (--) variants
+        if do_not:
+            # Find existing --no or –no in prompt
+            no_idx = -1
+            no_prefix = "--no "
+            for variant in ["\u2013no ", "--no "]:
+                if variant in mj_prompt:
+                    no_idx = mj_prompt.index(variant)
+                    no_prefix = variant
+                    break
+
+            if no_idx >= 0:
+                rest = mj_prompt[no_idx + len(no_prefix):]
+                # Find end: next flag (--/–) or end of string
+                next_flag = -1
+                for ci, ch in enumerate(rest):
+                    if rest[ci:ci+2] in ("--", "\u2013") and ci > 0 and rest[ci-1] == " ":
+                        next_flag = ci - 1
+                        break
+                if next_flag == -1:
+                    existing_no = rest
+                    after = ""
+                else:
+                    existing_no = rest[:next_flag]
+                    after = rest[next_flag:]
                 for item in do_not:
-                    if item.lower() not in mj_prompt.lower():
-                        # Find existing --no and append
-                        mj_prompt += f", {item}"
+                    if item.lower() not in existing_no.lower():
+                        existing_no += f", {item}"
+                mj_prompt = mj_prompt[:no_idx] + f"{no_prefix}{existing_no}" + after
             else:
-                mj_prompt += f" {no_flags}"
+                combined = ", ".join(do_not)
+                mj_prompt += f" --no {combined}"
 
         # Append reference parameters
         has_main_char = main_name and main_name in line.lower()

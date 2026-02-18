@@ -1,52 +1,50 @@
 {
   "mainCharacter": {
     "name": "Elizabeth Short",
-    "description": "A young woman with dark, wavy hair, wearing a 1940s-style dress. She is often seen in shadowy, dimly lit environments, emphasizing her mysterious and tragic aura. Her face is obscured, focusing instead on her silhouette and attire."
+    "description": "A young woman with dark, wavy hair, often seen in elegant 1940s attire. She is depicted without facial features, maintaining an air of mystery. Her presence is haunting, evoking a sense of tragedy and allure."
   },
   "secondaryCharacters": [
     {
       "name": "Robert 'Red' Manley",
-      "description": "A man in a suit typical of the 1940s, with a fedora casting a shadow over his face. He is depicted in tense, anxious postures, often glancing over his shoulder."
+      "description": "A salesman in a 1940s suit, with a fedora hat. He has a non-descript face, often shown in a thoughtful or anxious posture."
+    },
+    {
+      "name": "Aggie Underwood",
+      "description": "A determined journalist with short hair, wearing a trench coat and holding a notepad. She is depicted in action, capturing the scene with intensity."
     },
     {
       "name": "Mark Hansen",
-      "description": "A nightclub owner dressed in a sharp, double-breasted suit, standing in a dimly lit club setting. His figure is confident, yet shrouded in mystery."
+      "description": "A nightclub owner in a sleek suit, with slicked-back hair. He stands in dimly lit club settings, exuding an air of suspicion."
     },
     {
       "name": "George Hodel",
-      "description": "An older man in a formal suit, often shown in dark, opulent interiors. His posture is composed yet sinister, with an air of secrecy."
-    },
-    {
-      "name": "Steve Hodel",
-      "description": "A determined detective in a trench coat, captured in thoughtful poses. He is frequently seen in cluttered, document-filled rooms, suggesting deep investigation."
+      "description": "A doctor in a formal suit, often shown in shadowy, clinical environments. He has an enigmatic presence, adding to the mystery."
     }
   ],
   "locations": [
     {
-      "name": "Leimert Park",
-      "description": "A vacant lot under a gloomy, overcast sky. The area is desolate, with overgrown grass and an eerie, silent ambiance."
+      "name": "Vacant lot",
+      "description": "An empty, overgrown space with a sense of desolation. The morning light casts long shadows, creating an eerie atmosphere."
     },
     {
-      "name": "Los Angeles",
-      "description": "A cityscape of the 1940s, with bustling streets and vintage cars. The skyline is often depicted at dusk, with neon lights casting long shadows."
+      "name": "Biltmore Hotel",
+      "description": "An opulent 1940s hotel lobby, with grand chandeliers and plush furnishings. The lighting is warm, yet the mood is tense."
     },
     {
-      "name": "Nightclub",
-      "description": "A dimly lit interior with a smoky atmosphere, featuring Art Deco elements and a small stage. Patrons are seen as silhouettes against the soft glow of ambient lighting."
+      "name": "Los Angeles streets",
+      "description": "Busy city streets of the 1940s, with vintage cars and bustling crowds. The scene is vibrant yet tinged with a sense of underlying darkness."
     }
   ],
   "props": [
-    "1940s-style dress",
-    "fedora",
-    "double-breasted suit",
+    "notepad",
+    "fedora hat",
     "trench coat",
     "vintage cars",
-    "neon lights",
     "letters"
   ],
   "doNot": [
     "detailed faces",
-    "explicit gore",
-    "modern elements"
+    "modern elements",
+    "bright colors"
   ]
 }

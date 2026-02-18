@@ -25,20 +25,64 @@ openai_client = OpenAI(api_key=OPENAI_KEY)
 async def get_channel(channel_id: int):
     """Get channel from cache, fall back to API fetch."""
     ch = bot.get_channel(channel_id)
-    if ch is None:
-        try:
-            ch = await bot.fetch_channel(channel_id)
-        except (discord.NotFound, discord.Forbidden):
-            return None
-    return ch
+    if ch is not None:
+        return ch
+    try:
+        ch = await bot.fetch_channel(channel_id)
+        return ch
+    except Exception as e:
+        print(f"  [WARN] fetch_channel({channel_id}) failed: {e}")
+        return None
+
+
+async def find_story_thread(guild_id: str):
+    """Find the story thread by looking up state then searching the channel."""
+    story_info = get_story_info(guild_id)
+    if not story_info:
+        return None, story_info
+
+    # Try direct ID lookup first
+    thread = await get_channel(story_info["thread_id"])
+    if thread:
+        return thread, story_info
+
+    # Fallback: search parent channel for thread by name
+    print(f"  [WARN] Thread {story_info['thread_id']} not in cache, searching channel...")
+    channel = await get_channel(int(CHANNEL_ID))
+    if not channel:
+        return None, story_info
+
+    thread_name = f"autostory-{story_info['story_name']}"
+    # Check active threads
+    for t in channel.threads:
+        if t.name == thread_name:
+            story_info["thread_id"] = t.id
+            save_state()
+            print(f"  [OK] Found thread by name: {t.id}")
+            return t, story_info
+
+    # Check archived threads
+    try:
+        async for t in channel.archived_threads():
+            if t.name == thread_name:
+                story_info["thread_id"] = t.id
+                save_state()
+                print(f"  [OK] Found archived thread by name: {t.id}")
+                return t, story_info
+    except Exception:
+        pass
+
+    return None, story_info
 
 
 async def safe_defer(interaction: discord.Interaction, ephemeral: bool = False):
-    """Defer with error handling for expired interactions."""
+    """Defer with error handling for expired/already-acknowledged interactions."""
     try:
+        if interaction.response.is_done():
+            return True  # Already acknowledged — followup still works
         await interaction.response.defer(ephemeral=ephemeral)
         return True
-    except discord.NotFound:
+    except (discord.NotFound, discord.HTTPException):
         return False
 
 
@@ -153,21 +197,31 @@ async def post_frame_prompt(thread, frame, total, sref_url, story_name, assets):
     done = sum(1 for f in assets if f["status"] in ("SELECTED", "ANIM_READY", "ANIMATED"))
     in_flight = sum(1 for f in assets if f["status"] == "POSTED")
 
+    # Header line as plain text content (always visible even if embed fails)
+    header = f"**[Frame {idx + 1}/{total}]** {frame['frameId']} — _{frame['scriptLine']}_"
+
     embed = discord.Embed(
-        title=f"[Frame {idx + 1}/{total}] {frame['frameId']}",
-        description=frame["scriptLine"],
+        title=f"MidJourney Prompt",
         color=0x2F3136,
     )
 
     if len(mj_prompt) <= 1024:
-        embed.add_field(name="MidJourney Prompt", value=f"```{mj_prompt}```", inline=False)
+        embed.add_field(name="Copy this into /imagine", value=f"```{mj_prompt}```", inline=False)
     else:
-        embed.add_field(name="MidJourney Prompt (1/2)", value=f"```{mj_prompt[:1000]}```", inline=False)
-        embed.add_field(name="MidJourney Prompt (2/2)", value=f"```{mj_prompt[1000:]}```", inline=False)
+        embed.add_field(name="Prompt (1/2)", value=f"```{mj_prompt[:1000]}```", inline=False)
+        embed.add_field(name="Prompt (2/2)", value=f"```{mj_prompt[1000:]}```", inline=False)
 
-    embed.set_footer(text=f"Queue: {in_flight + 1}/{MAX_CONCURRENT} | Done: {done}/{total} | Copy into /imagine, upscale, react ✅")
+    embed.set_footer(text=f"Queue: {in_flight + 1}/{MAX_CONCURRENT} | Done: {done}/{total} | Upscale your pick, react \u2705")
 
-    msg = await thread.send(embed=embed)
+    try:
+        msg = await thread.send(content=header, embed=embed)
+        print(f"  [OK] Frame {idx} posted to thread {thread.id}, msg {msg.id}")
+    except Exception as e:
+        print(f"  [ERROR] Frame {idx} failed to post: {e}")
+        # Fallback: send as plain text if embed fails
+        prompt_text = f"{header}\n\n```\n{mj_prompt}\n```"
+        msg = await thread.send(content=prompt_text)
+        print(f"  [FALLBACK] Frame {idx} posted as plain text, msg {msg.id}")
 
     frame["botPromptMessageId"] = str(msg.id)
     frame["status"] = "POSTED"
@@ -331,12 +385,14 @@ async def story_next(interaction: discord.Interaction):
         return
 
     guild_id = str(interaction.guild_id)
-    story_info = get_story_info(guild_id)
+    thread, story_info = await find_story_thread(guild_id)
     if not story_info:
         await interaction.followup.send("No story loaded. Use `/story-load` first.", ephemeral=True)
         return
+    if not thread:
+        await interaction.followup.send("Thread not found. Load the story again.", ephemeral=True)
+        return
     story_name = story_info["story_name"]
-    thread_id = story_info["thread_id"]
     sref_url = story_info.get("sref_url")
     assets = load_assets(story_name)
 
@@ -348,11 +404,6 @@ async def story_next(interaction: discord.Interaction):
 
     if not next_frame:
         await interaction.followup.send("All frames have been posted!", ephemeral=True)
-        return
-
-    thread = await get_channel(thread_id)
-    if not thread:
-        await interaction.followup.send("Thread not found. Load the story again.", ephemeral=True)
         return
 
     total = len(assets)
@@ -368,19 +419,16 @@ async def story_post_all(interaction: discord.Interaction):
         return
 
     guild_id = str(interaction.guild_id)
-    story_info = get_story_info(guild_id)
+    thread, story_info = await find_story_thread(guild_id)
     if not story_info:
         await interaction.followup.send("No story loaded. Use `/story-load` first.", ephemeral=True)
         return
-    story_name = story_info["story_name"]
-    thread_id = story_info["thread_id"]
-    sref_url = story_info.get("sref_url")
-    assets = load_assets(story_name)
-
-    thread = await get_channel(thread_id)
     if not thread:
         await interaction.followup.send("Thread not found. Load the story again.", ephemeral=True)
         return
+    story_name = story_info["story_name"]
+    sref_url = story_info.get("sref_url")
+    assets = load_assets(story_name)
 
     total = len(assets)
     posted = 0
@@ -402,19 +450,16 @@ async def story_go(interaction: discord.Interaction):
         return
 
     guild_id = str(interaction.guild_id)
-    story_info = get_story_info(guild_id)
+    thread, story_info = await find_story_thread(guild_id)
     if not story_info:
         await interaction.followup.send("No story loaded. Use `/story-load` first.", ephemeral=True)
         return
-    story_name = story_info["story_name"]
-    thread_id = story_info["thread_id"]
-    sref_url = story_info.get("sref_url")
-    assets = load_assets(story_name)
-
-    thread = await get_channel(thread_id)
     if not thread:
         await interaction.followup.send("Thread not found. Load the story again.", ephemeral=True)
         return
+    story_name = story_info["story_name"]
+    sref_url = story_info.get("sref_url")
+    assets = load_assets(story_name)
 
     # Enable paced mode
     story_info["paced"] = True
@@ -433,7 +478,7 @@ async def story_go(interaction: discord.Interaction):
         await post_frame_prompt(thread, frame, total, sref_url, story_name, assets)
         posted = 1
         await interaction.followup.send(
-            f"Posted Frame 1 — this sets the style DNA for all other frames.\n"
+            f"Posted Frame {frame['index'] + 1} — this sets the style DNA for all other frames.\n"
             f"`/imagine` it, upscale your pick, react ✅. Then I'll batch the rest with `--sref`.",
             ephemeral=True,
         )
