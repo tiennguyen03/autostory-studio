@@ -3,7 +3,7 @@ import sys
 from dotenv import load_dotenv
 from openai import OpenAI
 
-from generate_script import generate_script
+from generate_script import generate_script, summarize_input
 from generate_voiceover import generate_voiceover, load_vo_config
 from generate_images import (
     load_style_prompt, generate_visual_bible, build_scene_prompts,
@@ -40,6 +40,14 @@ if __name__ == "__main__":
 
     client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
     base_style_prompt = load_style_prompt()
+
+    # Summarize article for scene context injection
+    print("Summarizing source article for scene context...")
+    article_summary = summarize_input(client, input_text)
+    summary_path = os.path.join(story_dir, "article-summary.txt")
+    with open(summary_path, "w") as f:
+        f.write(article_summary)
+    print(f"  Summary ready ({len(article_summary)} chars)\n")
 
     # ── Step 1: Generate Script ──────────────────────────────────────────
     print("Step 1: Script Generation")
@@ -112,6 +120,7 @@ if __name__ == "__main__":
     print("\nStep 5: Scene Prompts")
     scene_prompts = build_scene_prompts(
         client, script_lines, visual_bible, base_style_prompt,
+        article_summary=article_summary,
         sref_url=refs["srefUrl"],
         cref_url=refs["crefUrl"],
         cw=refs["cw"],

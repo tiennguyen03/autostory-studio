@@ -1,4 +1,5 @@
 import os
+import re
 import sys
 import json
 from dotenv import load_dotenv
@@ -74,122 +75,224 @@ def generate_visual_bible(client: OpenAI, script_lines: list[str]) -> dict:
     return json.loads(response.choices[0].message.content)
 
 
-# ── Node E: Scene Prompt Builder ────────────────────────────────────────────
+# ── Node E: Context-Aware Scene Prompt Builder ──────────────────────────────
+
+BANNED_WORDS = [
+    "legend", "enigma", "mystery", "intrigue", "tension", "dread", "panic",
+    "suspense", "haunting", "chilling", "foreboding", "ominous", "sinister",
+    "eerie", "unsettling", "symbolic", "metaphor", "irony", "poetic",
+]
+
+
+def _build_name_to_desc(visual_bible: dict) -> dict:
+    """Build a lookup from character names to their visual descriptions."""
+    name_map = {}
+    main = visual_bible.get("mainCharacter", {})
+    if main.get("name"):
+        name_map[main["name"].lower()] = main.get("description", "")
+    for char in visual_bible.get("secondaryCharacters", []):
+        if char.get("name"):
+            name_map[char["name"].lower()] = char.get("description", "")
+    return name_map
+
+
+def _replace_names_with_descriptions(text: str, name_map: dict) -> str:
+    """Replace character names in text with their visual bible descriptions."""
+    for name, desc in sorted(name_map.items(), key=lambda x: -len(x[0])):
+        if name in text.lower() and desc:
+            text = re.sub(re.escape(name), desc, text, flags=re.IGNORECASE)
+    return text
+
+
+def _generate_single_scene(
+    client: OpenAI,
+    index: int,
+    script_line: str,
+    full_script: str,
+    article_summary: str,
+    bible_summary: str,
+    name_map: dict,
+    previous_scene: str,
+    current_location: str,
+    current_characters: list,
+) -> dict:
+    """Generate a single context-aware shot spec."""
+
+    context_block = ""
+    if previous_scene:
+        context_block += f"PREVIOUS FRAME: {previous_scene}\n"
+    if current_location:
+        context_block += f"CURRENT LOCATION: {current_location}\n"
+    if current_characters:
+        context_block += f"ACTIVE CHARACTERS: {', '.join(current_characters)}\n"
+
+    system_prompt = (
+        "You are generating a cinematic storyboard frame for MidJourney.\n\n"
+        "You are given:\n"
+        "- The full script (for narrative context)\n"
+        "- A summarized source article (for factual accuracy and era details)\n"
+        "- The visual bible (character descriptions, locations, props, constraints)\n"
+        "- The previous frame description (for continuity)\n"
+        "- The current active location and characters\n\n"
+        "Your task: Write a highly specific, dense shot spec for the given script line.\n\n"
+        "CRITICAL: MidJourney does NOT remember previous prompts. "
+        "Every frame must restate all necessary visual context to stand alone.\n\n"
+        "Rules:\n"
+        "1. If the location has not changed, explicitly restate it with full environmental detail.\n"
+        "2. NEVER use character names. Replace every name with their full visual description "
+        "from the visual bible (clothing, build, posture, distinguishing features).\n"
+        "3. Every frame must stand alone visually — assume MidJourney has zero context.\n"
+        "4. Only describe what can be drawn or photographed. No abstract language.\n"
+        "5. Use concrete objects, environment details, lighting, era-specific indicators.\n"
+        "6. Maintain the correct historical time period and setting throughout.\n"
+        "7. No internal thoughts, narration, or emotional abstraction.\n"
+        "8. Characters are always faceless — no detailed facial features.\n"
+        "9. Minimum 12-20 concrete visual elements per frame.\n"
+        "10. No modern elements unless the story is set in modern times.\n"
+        "11. No explicit gore.\n"
+        f"12. BANNED words (never use): {', '.join(BANNED_WORDS)}\n"
+        "13. Replace abstract concepts with visual proxies: posture, distance, objects in hand, "
+        "environment conditions, physical gestures, visible damage, evidence.\n\n"
+        "Output format:\n"
+        "Return ONLY a JSON object with these keys:\n"
+        '- "sceneInsert": one dense, visually specific shot spec string\n'
+        '- "location": the location name for this frame (from visual bible, or new if changed)\n'
+        '- "characters": array of character names present in this frame\n'
+        "No markdown fences. No explanations."
+    )
+
+    user_content = (
+        f"FULL SCRIPT:\n{full_script}\n\n"
+        f"SOURCE ARTICLE SUMMARY:\n{article_summary}\n\n"
+        f"VISUAL BIBLE:\n{bible_summary}\n\n"
+        f"{context_block}\n"
+        f"CURRENT SCRIPT LINE (index {index}):\n{script_line}\n\n"
+        "Generate the shot spec for this frame."
+    )
+
+    response = client.chat.completions.create(
+        model="gpt-4o",
+        messages=[
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_content},
+        ],
+        temperature=0.5,
+    )
+
+    raw = response.choices[0].message.content.strip()
+    # Strip markdown fences if present
+    if raw.startswith("```"):
+        raw = raw.split("\n", 1)[1] if "\n" in raw else raw[3:]
+        if raw.endswith("```"):
+            raw = raw[:-3]
+        raw = raw.strip()
+
+    return json.loads(raw)
+
+
 def build_scene_prompts(
     client: OpenAI,
     script_lines: list[str],
     visual_bible: dict,
     base_style_prompt: str,
+    article_summary: str = "",
     sref_url: str = "",
     cref_url: str = "",
     cw: int = 70,
     sw: int = 50,
 ) -> list[dict]:
     bible_summary = json.dumps(visual_bible, indent=2)
-
-    BANNED_WORDS = [
-        "legend", "enigma", "mystery", "intrigue", "tension", "dread", "panic",
-        "suspense", "haunting", "chilling", "foreboding", "ominous", "sinister",
-        "eerie", "unsettling", "symbolic", "metaphor", "irony", "poetic",
-    ]
-
-    SHOT_SPEC_PROMPT = (
-        "You are a storyboard shot spec writer. For each numbered script line, write a compact "
-        "shot spec describing ONLY what the camera sees. This is NOT narration.\n\n"
-        "Each shot spec must prioritize in this order:\n"
-        "1) SUBJECTS: who/what is visible (main recurring subject first if present)\n"
-        "2) ACTION: what is physically happening\n"
-        "3) SETTING: where it takes place\n"
-        "4) PROPS: key visible objects\n"
-        "5) LIGHTING/WEATHER: concrete cues (night, rain, fluorescent light, fog, etc.)\n"
-        "6) CAMERA (optional): framing or angle if helpful (wide shot, close-up, overhead)\n\n"
-        "HARD RULES:\n"
-        "- Only describe what can be drawn or photographed. No abstract story words.\n"
-        f"- BANNED words (never use): {', '.join(BANNED_WORDS)}\n"
-        "- Replace abstract concepts with visual equivalents: posture, distance, objects in hand, "
-        "environment conditions, physical gestures, visible damage, evidence.\n"
-        "- If the script line is conceptual (time passing, investigation, uncertainty), depict a "
-        "concrete visual proxy — physical materials, documents, equipment, environments, or objects "
-        "that would plausibly exist in that scenario and era. No readable text.\n"
-        "- Characters are always faceless — never describe facial features.\n"
-        "- Main recurring subject described first when present.\n"
-        "- Secondary subjects described generically with a role descriptor.\n"
-        "- Avoid hyper-specific model codes or niche jargon unless visually important.\n"
-        "- Format: single line of comma-separated fragments, OR up to two short literal lines max.\n"
-        "- No poetic phrasing. No long narrative sentences.\n\n"
-        "Use the visual bible below for consistent character/location/prop descriptions:\n"
-        f"{bible_summary}\n\n"
-        "Return ONLY a JSON array of objects with keys: \"index\" (int) and \"sceneInsert\" (string). "
-        "No markdown fences."
-    )
-
-    numbered = "\n".join(f"{i}: {line}" for i, line in enumerate(script_lines))
-
-    response = client.chat.completions.create(
-        model="gpt-4o",
-        messages=[
-            {"role": "system", "content": SHOT_SPEC_PROMPT},
-            {"role": "user", "content": numbered},
-        ],
-        temperature=0.5,
-    )
-
-    scene_inserts = json.loads(response.choices[0].message.content)
-
-    # Quality check: flag inserts that contain banned words or lack concrete nouns
-    bad_indices = []
-    for item in scene_inserts:
-        insert_lower = item["sceneInsert"].lower()
-        if any(word in insert_lower for word in BANNED_WORDS):
-            bad_indices.append(item["index"])
-
-    # Regenerate flagged inserts
-    if bad_indices:
-        bad_lines = "\n".join(f"{i}: {script_lines[i]}" for i in bad_indices if i < len(script_lines))
-        retry = client.chat.completions.create(
-            model="gpt-4o",
-            messages=[
-                {"role": "system", "content": SHOT_SPEC_PROMPT},
-                {
-                    "role": "user",
-                    "content": (
-                        "The following shot specs contained abstract/banned words. "
-                        "Rewrite them with ONLY concrete, drawable details:\n\n" + bad_lines
-                    ),
-                },
-            ],
-            temperature=0.4,
-        )
-        fixes = json.loads(retry.choices[0].message.content)
-        fix_map = {item["index"]: item["sceneInsert"] for item in fixes}
-        for item in scene_inserts:
-            if item["index"] in fix_map:
-                item["sceneInsert"] = fix_map[item["index"]]
-
-    # Build final MidJourney prompts
-    results = []
+    full_script = "\n".join(f"{i}: {line}" for i, line in enumerate(script_lines))
+    name_map = _build_name_to_desc(visual_bible)
     main_name = visual_bible.get("mainCharacter", {}).get("name", "").lower()
 
-    for item in scene_inserts:
-        idx = item["index"]
-        scene_insert = item["sceneInsert"]
-        script_line = script_lines[idx] if idx < len(script_lines) else ""
+    # doNot constraints from visual bible → MidJourney --no flags
+    do_not = visual_bible.get("doNot", [])
+    no_flags = " ".join(f"--no {item}" for item in do_not) if do_not else ""
 
-        # Replace placeholder in base style prompt
+    # Context state that persists across frames
+    current_location = None
+    current_characters = []
+    previous_scene = None
+
+    results = []
+
+    for i, line in enumerate(script_lines):
+        print(f"  Frame {i + 1}/{len(script_lines)}...")
+
+        scene_data = _generate_single_scene(
+            client=client,
+            index=i,
+            script_line=line,
+            full_script=full_script,
+            article_summary=article_summary or "(no article summary provided)",
+            bible_summary=bible_summary,
+            name_map=name_map,
+            previous_scene=previous_scene,
+            current_location=current_location or "",
+            current_characters=current_characters,
+        )
+
+        scene_insert = scene_data.get("sceneInsert", "")
+
+        # Phase 3: Enforce visual bible — replace any remaining character names
+        scene_insert = _replace_names_with_descriptions(scene_insert, name_map)
+
+        # Phase 4: Update location continuity
+        new_location = scene_data.get("location", "")
+        if new_location:
+            current_location = new_location
+        current_characters = scene_data.get("characters", [])
+
+        # Store for next iteration
+        previous_scene = scene_insert
+
+        # Quality check: banned words
+        insert_lower = scene_insert.lower()
+        if any(word in insert_lower for word in BANNED_WORDS):
+            print(f"    Banned word detected in frame {i}, regenerating...")
+            scene_data = _generate_single_scene(
+                client=client,
+                index=i,
+                script_line=line,
+                full_script=full_script,
+                article_summary=article_summary or "(no article summary provided)",
+                bible_summary=bible_summary,
+                name_map=name_map,
+                previous_scene=results[-1]["sceneInsert"] if results else "",
+                current_location=current_location or "",
+                current_characters=current_characters,
+            )
+            scene_insert = scene_data.get("sceneInsert", scene_insert)
+            scene_insert = _replace_names_with_descriptions(scene_insert, name_map)
+            previous_scene = scene_insert
+
+        # Phase 6: Build final MidJourney prompt
         mj_prompt = base_style_prompt.replace("[INSERT SCENE HERE]", scene_insert)
 
-        # Determine if main character is in this scene
-        has_main_char = main_name and main_name in script_line.lower()
+        # Phase 7: Append doNot constraints
+        if no_flags:
+            # Merge with existing --no in base prompt
+            if "--no " in mj_prompt:
+                # Append items to existing --no
+                mj_prompt = mj_prompt.rstrip()
+                for item in do_not:
+                    if item.lower() not in mj_prompt.lower():
+                        # Find existing --no and append
+                        mj_prompt += f", {item}"
+            else:
+                mj_prompt += f" {no_flags}"
 
         # Append reference parameters
+        has_main_char = main_name and main_name in line.lower()
         if sref_url:
             mj_prompt += f" --sref {sref_url} --sw {sw}"
         if cref_url and has_main_char:
             mj_prompt += f" --cref {cref_url} --cw {cw}"
 
         results.append({
-            "index": idx,
-            "scriptLine": script_line,
+            "index": i,
+            "scriptLine": line,
             "sceneInsert": scene_insert,
             "mjPrompt": mj_prompt,
         })
@@ -233,9 +336,24 @@ if __name__ == "__main__":
     base_style_prompt = load_style_prompt()
     print(f"Style prompt loaded ({len(base_style_prompt)} chars)\n")
 
-    # Node E: Build scene prompts
-    print("Building scene prompts...")
-    scene_prompts = build_scene_prompts(client, script_lines, visual_bible, base_style_prompt)
+    # Load article summary if available
+    summary_path = os.path.join(story_dir, "article-summary.txt")
+    article_summary = ""
+    if os.path.exists(summary_path):
+        article_summary = open(summary_path).read().strip()
+        print(f"Article summary loaded ({len(article_summary)} chars)\n")
+    else:
+        input_path = os.path.join(story_dir, "input.txt")
+        if os.path.exists(input_path):
+            article_summary = open(input_path).read().strip()
+            print(f"Using raw input as article context ({len(article_summary)} chars)\n")
+
+    # Node E: Build scene prompts (context-aware)
+    print("Building context-aware scene prompts...")
+    scene_prompts = build_scene_prompts(
+        client, script_lines, visual_bible, base_style_prompt,
+        article_summary=article_summary,
+    )
     prompts_path = os.path.join(story_dir, "scene-prompts.json")
     with open(prompts_path, "w") as f:
         json.dump(scene_prompts, f, indent=2)
