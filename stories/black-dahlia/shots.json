@@ -1,0 +1,160 @@
+[
+  {
+    "shotNumber": 1,
+    "beatIndices": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "beats": [
+      "A body lies severed in two.",
+      "In a vacant lot.",
+      "Staring eyes.",
+      "A disfigured smile cut into her face."
+    ],
+    "visualSummary": "A wide shot of a vacant lot with a body severed in two, focusing on the staring eyes and a disfigured smile."
+  },
+  {
+    "shotNumber": 2,
+    "beatIndices": [
+      4,
+      5,
+      6
+    ],
+    "beats": [
+      "The police hide the true cause of death.",
+      "Los Angeles, 1947.",
+      "A city of dreams."
+    ],
+    "visualSummary": "A bustling street scene in Los Angeles, 1947, with police officers whispering among themselves."
+  },
+  {
+    "shotNumber": 3,
+    "beatIndices": [
+      7,
+      8,
+      9,
+      10
+    ],
+    "beats": [
+      "But Elizabeth Short's dream is over.",
+      "Known to many as the Black Dahlia.",
+      "Her body found mutilated.",
+      "A young actress, just 22."
+    ],
+    "visualSummary": "A montage of Elizabeth Short's smiling photographs, ending with a newspaper headline about her mutilated body."
+  },
+  {
+    "shotNumber": 4,
+    "beatIndices": [
+      11,
+      12,
+      13
+    ],
+    "beats": [
+      "Last seen with a salesman, a man named Red.",
+      "A trip to San Diego ends in silence.",
+      "Days later, her body is discovered."
+    ],
+    "visualSummary": "A flashback of Elizabeth with a man named Red, transitioning to an empty road leading to San Diego."
+  },
+  {
+    "shotNumber": 5,
+    "beatIndices": [
+      14,
+      15,
+      16
+    ],
+    "beats": [
+      "A phone rings at the LA Examiner.",
+      "A voice claims to be her killer.",
+      "Promises of 'souvenirs' sent to the press."
+    ],
+    "visualSummary": "A dimly lit newsroom with a ringing phone, a reporter answering with a shocked expression."
+  },
+  {
+    "shotNumber": 6,
+    "beatIndices": [
+      17,
+      18
+    ],
+    "beats": [
+      "A manila envelope arrives.",
+      "Inside, Short's belongings cleaned with gasoline."
+    ],
+    "visualSummary": "A close-up of a reporter's hands opening a manila envelope, revealing belongings cleaned with gasoline."
+  },
+  {
+    "shotNumber": 7,
+    "beatIndices": [
+      19,
+      20,
+      21,
+      22
+    ],
+    "beats": [
+      "Whispers of a doctor's confession.",
+      "George Hodel, a name that lingers.",
+      "A wiretap catches his chilling words.",
+      "But no charges, no arrest."
+    ],
+    "visualSummary": "A shadowy figure of George Hodel speaking on a phone, with detectives listening through a wiretap."
+  },
+  {
+    "shotNumber": 8,
+    "beatIndices": [
+      23,
+      24,
+      25,
+      26
+    ],
+    "beats": [
+      "Her body, washed and posed.",
+      "Arms raised in a grotesque salute.",
+      "A Glasgow smile carved deeply.",
+      "Intestines tucked beneath her."
+    ],
+    "visualSummary": "A haunting recreation of the crime scene with Elizabeth's body posed in a grotesque manner."
+  },
+  {
+    "shotNumber": 9,
+    "beatIndices": [
+      27,
+      28
+    ],
+    "beats": [
+      "Evidence destroyed, fingerprints lost.",
+      "A city haunted by her death."
+    ],
+    "visualSummary": "A detective looking frustrated at a crime scene, the city skyline looming in the background."
+  },
+  {
+    "shotNumber": 10,
+    "beatIndices": [
+      29,
+      30
+    ],
+    "beats": [
+      "A grand jury questions the LAPD's failure.",
+      "Hundreds confess, but none can be the killer."
+    ],
+    "visualSummary": "A courtroom filled with a grand jury, the judge looking sternly at the LAPD representatives."
+  },
+  {
+    "shotNumber": 11,
+    "beatIndices": [
+      31,
+      32,
+      33,
+      34
+    ],
+    "beats": [
+      "A detective's unproven theory.",
+      "Still, her killer walks free.",
+      "An infamous unsolved mystery.",
+      "The Black Dahlia's shadow remains."
+    ],
+    "visualSummary": "A detective's silhouette against a wall filled with unsolved case files, the shadow of the Black Dahlia cast prominently."
+  }
+]

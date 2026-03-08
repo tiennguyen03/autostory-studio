@@ -1,15 +1,28 @@
 import os
 import sys
+import json
+import logging
 from dotenv import load_dotenv
 from openai import OpenAI
 
 load_dotenv()
 
-SCRIPT_STRUCTURE = open("prompts/script-structure-prompt.txt").read()
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)s | %(message)s",
+)
+logger = logging.getLogger(__name__)
+
+with open("prompts/script-structure-prompt.txt") as _f:
+    SCRIPT_STRUCTURE = _f.read()
 
 
 def summarize_input(client: OpenAI, input_text: str) -> str:
-    """Condense long input text to key facts and dramatic moments."""
+    """Condense long input text to key facts and dramatic moments.
+
+    NOTE: This is a legacy utility kept for backward compatibility.
+    The primary pipeline now uses extract_story_facts.py instead.
+    """
     response = client.chat.completions.create(
         model="gpt-4o-mini",
         messages=[
@@ -28,14 +41,65 @@ def summarize_input(client: OpenAI, input_text: str) -> str:
     return response.choices[0].message.content
 
 
-def generate_script(input_text: str) -> str:
+def _format_facts_for_script(story_facts: dict) -> str:
+    """Format structured story facts into a clear text block for the script generator."""
+    parts = []
+
+    topic = story_facts.get("topic", "")
+    if topic:
+        parts.append(f"TOPIC: {topic}")
+
+    hooks = story_facts.get("hook_candidates", [])
+    if hooks:
+        parts.append("HOOK CANDIDATES (most shocking facts):")
+        for h in hooks:
+            parts.append(f"  - {h}")
+
+    timeline = story_facts.get("timeline_points", [])
+    if timeline:
+        parts.append("\nTIMELINE (chronological events):")
+        for t in timeline:
+            parts.append(f"  - {t}")
+
+    disturbing = story_facts.get("disturbing_details", [])
+    if disturbing:
+        parts.append("\nDISTURBING DETAILS (unforgettable specifics):")
+        for d in disturbing:
+            parts.append(f"  - {d}")
+
+    figures = story_facts.get("central_figures", [])
+    if figures:
+        parts.append("\nCENTRAL FIGURES:")
+        for fig in figures:
+            if isinstance(fig, dict):
+                parts.append(f"  - {fig.get('name', 'Unknown')}: {fig.get('role', '')} — {fig.get('description', '')}")
+            else:
+                parts.append(f"  - {fig}")
+
+    turns = story_facts.get("investigation_turns", [])
+    if turns:
+        parts.append("\nINVESTIGATION TURNS:")
+        for t in turns:
+            parts.append(f"  - {t}")
+
+    outcome = story_facts.get("final_outcome", "")
+    if outcome:
+        parts.append(f"\nFINAL OUTCOME: {outcome}")
+
+    visuals = story_facts.get("memorable_visuals", [])
+    if visuals:
+        parts.append("\nMEMORABLE VISUALS:")
+        for v in visuals:
+            parts.append(f"  - {v}")
+
+    return "\n".join(parts)
+
+
+def generate_script(story_facts: dict) -> str:
+    """Generate a cinematic script from structured story facts."""
     client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
-    # Summarize if input is long (rough token estimate: 1 token ~ 4 chars)
-    if len(input_text) > 20000:
-        print("Input is long — summarizing first...")
-        input_text = summarize_input(client, input_text)
-        print(f"Summary ready ({len(input_text)} chars)\n")
+    facts_text = _format_facts_for_script(story_facts)
 
     response = client.chat.completions.create(
         model="gpt-4o",
@@ -44,14 +108,17 @@ def generate_script(input_text: str) -> str:
                 "role": "system",
                 "content": (
                     "You are a cinematic script writer. Follow the structure and style rules below EXACTLY. "
-                    "The user will provide source material (an article or text). "
-                    "Extract the most dramatic story from it and write a script following this format:\n\n"
+                    "You will receive structured story facts extracted from source material. "
+                    "Use these facts to write a script following this format:\n\n"
                     f"{SCRIPT_STRUCTURE}"
                 ),
             },
             {
                 "role": "user",
-                "content": f"Here is the source material. Generate the script:\n\n{input_text}",
+                "content": (
+                    "Here are the structured story facts. Generate the script from these:\n\n"
+                    f"{facts_text}"
+                ),
             },
         ],
         temperature=0.9,
@@ -59,30 +126,33 @@ def generate_script(input_text: str) -> str:
 
     return response.choices[0].message.content
 
+
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        print("Usage: python3 generate_script.py <story-name>")
-        print("Example: python3 generate_script.py db-cooper")
-        print("\nMake sure stories/<story-name>/input.txt exists first.")
+        logger.error("Usage: python3 generate_script.py <story-name>")
+        logger.error("Example: python3 generate_script.py db-cooper")
+        logger.error("Make sure stories/<story-name>/story-facts.json exists first.")
+        logger.error("Run extract_story_facts.py first if needed.")
         sys.exit(1)
 
     story_name = sys.argv[1]
     story_dir = os.path.join("stories", story_name)
-    input_path = os.path.join(story_dir, "input.txt")
+    facts_path = os.path.join(story_dir, "story-facts.json")
 
-    if not os.path.exists(input_path):
-        print(f"Error: {input_path} not found.")
-        print(f"Create the folder and drop your article in: stories/{story_name}/input.txt")
+    if not os.path.exists(facts_path):
+        logger.error("Error: %s not found. Run extract_story_facts.py first.", facts_path)
         sys.exit(1)
 
-    print(f"Story: {story_name}")
-    print(f"Reading input from: {input_path}\n")
+    logger.info("Story: %s", story_name)
+    logger.info("Reading story facts from: %s", facts_path)
 
-    input_text = open(input_path).read()
-    script = generate_script(input_text)
-    print(script)
+    with open(facts_path) as f:
+        story_facts = json.load(f)
+
+    script = generate_script(story_facts)
+    logger.info("Generated script:\n%s", script)
 
     script_path = os.path.join(story_dir, "script.txt")
     with open(script_path, "w") as f:
         f.write(script)
-    print(f"\nScript saved to: {script_path}")
+    logger.info("Script saved to: %s", script_path)

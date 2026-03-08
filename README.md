@@ -1,6 +1,6 @@
 # AutoStory Studio
 
-A pipeline that transforms articles and text into cinematic short-form video content — generating narration scripts, voiceover audio, visual bibles, and MidJourney image prompts with context-aware scene generation.
+A pipeline that transforms articles and text into cinematic short-form video content — extracting story facts, generating narration scripts, grouping beats into visual shots, and producing MidJourney image prompts with safety-filtered scene generation.
 
 ## Setup
 
@@ -44,16 +44,17 @@ Drop your article/text into `stories/my-story/input.txt`.
 python3 main.py my-story
 ```
 
-The pipeline runs all steps automatically:
-- **Step 0:** Summarizes the source article for scene context injection
-- **Step 1:** Generates a cinematic script from the input
-- **Step 2:** Generates voiceover audio via ElevenLabs
-- **Step 3:** Creates a visual bible (characters, locations, props) + a MidJourney character reference prompt
-- **Step 4:** Checks for reference image URLs in `refs.json`
-- **Step 5:** Builds context-aware MidJourney scene prompts (per-frame GPT-4o calls)
+The pipeline runs 7 steps automatically:
+- **Step 1:** Extracts structured story facts from the source (hooks, timeline, disturbing details, figures, investigation turns, outcome, visuals)
+- **Step 2:** Generates a cinematic script from the structured facts (30-40 beats)
+- **Step 3:** Groups beats into 10-15 visual shots
+- **Step 4:** Generates voiceover audio via ElevenLabs
+- **Step 5:** Creates a visual bible (characters, locations, props) + MidJourney character reference prompt
+- **Step 6:** Checks for reference image URLs in `refs.json`
+- **Step 7:** Builds context-aware MidJourney scene prompts (per-shot GPT-4o calls with safety layer)
 
 ### 3. Add character/style references (optional)
-After Step 3, paste the generated `cref-prompt.txt` into MidJourney to create a character reference image. Then update `stories/my-story/refs.json`:
+After Step 5, paste the generated `cref-prompt.txt` into MidJourney to create a character reference image. Then update `stories/my-story/refs.json`:
 ```json
 {
   "crefUrl": "your-midjourney-image-url",
@@ -69,22 +70,25 @@ Re-run the pipeline to generate scene prompts with `--cref` and `--sref`.
 | File | Description |
 |------|-------------|
 | `input.txt` | Source article |
-| `article-summary.txt` | GPT-4o-mini summary for scene context injection |
-| `script.txt` | Cinematic narration script |
+| `story-facts.json` | Structured fact extraction (hooks, timeline, details, figures) |
+| `script.txt` | Cinematic narration script (30-40 beats) |
+| `shots.json` | Shot plan — beats grouped into 10-15 visual shots |
 | `voiceover.mp3` | ElevenLabs narration audio |
 | `voiceover.json` | Voiceover metadata (voice, model, char count) |
 | `visual-bible.json` | Characters, locations, props, do-not list |
 | `cref-prompt.txt` | MidJourney prompt for character reference image |
 | `refs.json` | Character and style reference URLs |
-| `scene-prompts.json` | Final MidJourney prompts per scene |
-| `assets.json` | Bot-managed production state per frame |
-| `videos/` | Downloaded MidJourney video clips per frame |
+| `scene-prompts.json` | Final MidJourney prompts per shot |
+| `assets.json` | Bot-managed production state per shot |
+| `videos/` | Downloaded MidJourney video clips per shot |
 
 ## Running Scripts Standalone
 
 ```bash
-python3 generate_script.py my-story       # Just script generation
-python3 generate_images.py my-story       # Just visual bible + scene prompts
+python3 extract_story_facts.py my-story   # Extract structured facts from input
+python3 generate_script.py my-story       # Generate script (requires story-facts.json)
+python3 generate_shots.py my-story        # Generate shot plan (requires script.txt)
+python3 generate_images.py my-story       # Visual bible + scene prompts (requires shots.json)
 ```
 
 ## Pipeline Architecture
@@ -92,9 +96,11 @@ python3 generate_images.py my-story       # Just visual bible + scene prompts
 ```
 Article (input.txt)
   |
-Summarize (gpt-4o-mini) --> article-summary.txt
+Story Fact Extraction (gpt-4o) --> story-facts.json
   |
 Script Generation (gpt-4o) --> script.txt
+  |
+Shot Planning (gpt-4o) --> shots.json (10-15 shots from 30-40 beats)
   |
 Voiceover (ElevenLabs TTS) --> voiceover.mp3
   |
@@ -102,42 +108,63 @@ Visual Bible (gpt-4o) --> visual-bible.json
   |
 Cref Prompt --> cref-prompt.txt
   |
-Context-Aware Scene Loop (gpt-4o, per-frame) --> scene-prompts.json
+Context-Aware Scene Loop (gpt-4o, per-shot) --> scene-prompts.json
   |
 Discord Bot --> MidJourney production workflow
 ```
 
+### Source Fact Extraction
+
+Instead of a generic summary, the pipeline extracts structured story facts:
+- **hook_candidates** — most shocking/curiosity-generating facts
+- **timeline_points** — key chronological events
+- **disturbing_details** — unforgettable specifics people would repeat
+- **central_figures** — only 1-4 essential people with roles
+- **investigation_turns** — twists, false leads, suspect developments
+- **final_outcome** — how the case ended
+- **memorable_visuals** — concrete illustratable scenes
+
+For long articles (>20k chars), the text is chunked with overlap, facts extracted per chunk via gpt-4o-mini, then merged and deduplicated via gpt-4o.
+
+### Shot Planning
+
+Beats are grouped into visual shots (10-15 total) instead of generating one image per beat. Grouping rules:
+- Same location → same shot
+- Same discovery/action → same shot
+- Location change, timeline jump, new character, or major reveal → new shot
+
 ### Context-Aware Scene Generation
 
-Each frame is generated individually with full context:
+Each shot is generated individually with full context:
 - **Full script** — for narrative positioning
-- **Article summary** — for factual accuracy and era-specific details
+- **Story facts** — for factual accuracy, era details, and disturbing specifics
 - **Visual bible** — characters, locations, props, constraints
-- **Previous frame** — for visual continuity
-- **Active location & characters** — persisted across frames
+- **Previous shot** — for visual continuity
+- **Active location & characters** — persisted across shots
 
 Key rules enforced:
-- Character names are replaced with visual descriptions (MidJourney doesn't understand names)
-- Locations are restated every frame (MidJourney has no memory between prompts)
-- 12-20 concrete visual elements required per frame
-- Abstract/banned words auto-detected and regenerated
-- `doNot` list from visual bible merged into a single `--no` flag
-- Every frame stands alone visually
+- Character names replaced with visual descriptions (MidJourney doesn't understand names)
+- Locations restated every shot (MidJourney has no memory between prompts)
+- 12-20 concrete visual elements required per shot
+- Abstract/banned words auto-detected and regenerated (3 retries)
+- Safety substitutions for graphic content (corpse → covered body, blood → evidence markers, etc.)
+- `doNot` list from visual bible merged into `--no` flag
+- Every shot stands alone visually
 
 ## Prompts
 
 Shared prompt templates live in `prompts/`:
-- `script-structure-prompt.txt` — 7-beat narrative structure for script generation
+- `script-structure-prompt.txt` — 7-section narrative structure (Hook → Context → Small Twist → Plot Twist → Extra Disturbing Detail → Final Consequence → Reveal)
 - `image-style-prompt.txt` — Base MidJourney style with `[INSERT SCENE HERE]` placeholder
 
 ## Style
 
 - Hand-drawn courtroom sketch, muted palette, faceless characters
 - MidJourney params: `--ar 9:16 --style raw --q 2 --v 6 --no text, faces, vivid colors`
-- `--cref` applied only when the main character appears in a scene
-- `--sref` applied to all scenes (set automatically from the first selected frame in the bot)
+- `--cref` applied only when the main character appears in a shot
+- `--sref` applied to all shots (set automatically from the first selected image in the bot)
 - Single main character only for `--cref` (by design)
-- Prompt avoids MidJourney content filter triggers: no "eerie", "unsettling", or "detailed faces"
+- Prompt avoids MidJourney content filter triggers via banned words list and safety substitutions
 
 ## Discord Production Bot
 
@@ -173,28 +200,30 @@ python3 bot.py
 
 | Command | Description |
 |---------|-------------|
-| `/story-load <name>` | Load a story, create a production thread, initialize `assets.json` |
-| `/story-go` | Start paced prompt flow — posts frame 1 first (style DNA), then batches of 3 |
+| `/story-load <name>` | Load a story, create a production thread, initialize shot-based `assets.json` |
+| `/story-go` | Start paced prompt flow — posts shot 1 first (style DNA), then batches of 3 |
 | `/story-pause` | Pause the paced auto-posting |
-| `/story-next` | Post the next single frame prompt |
+| `/story-next` | Post the next single shot prompt |
 | `/story-post-all` | Post all remaining prompts at once |
-| `/story-animate-all` | Generate GPT-4o Vision animation prompts for all selected frames |
-| `/story-status` | Show production progress (frame counts by status) |
+| `/story-animate-all` | Generate GPT-4o Vision animation prompts for all selected shots |
+| `/story-status` | Show production progress (shot counts by status) |
 
 ### Paced Workflow (`/story-go`)
 
-1. `/story-load my-story` — creates a thread, loads all frames
-2. `/story-go` — posts **Frame 1 only** (no `--sref` yet)
-3. Copy the prompt into `/imagine`, pick from grid, upscale, react with checkmark on the upscale
-4. Bot captures the image and locks it as style DNA (`--sref`) for all future frames
-5. Bot auto-posts next 3 frames with `--sref` applied
-6. Each checkmark frees a slot — bot auto-posts the next prompt (max 3 concurrent)
-7. Repeat until all frames are selected
-8. Click **Animate** on each upscaled image in MidJourney, react with checkmark on the video to download
+1. `/story-load my-story` — creates a thread, loads all shots
+2. `/story-go` — posts **Shot 1 only** (no `--sref` yet)
+3. Copy the prompt into `/imagine`, pick from grid, upscale, react ✅ on the upscale
+4. Bot captures the image and locks it as style DNA (`--sref`) for all future shots
+5. Bot auto-posts next 3 shots with `--sref` applied
+6. Each ✅ frees a slot — bot auto-posts the next prompt (max 3 concurrent)
+7. Repeat until all shots are selected
+8. `/story-animate-all` — generates animation prompts
+9. Use each upscaled image as Starting Frame in MidJourney with the animation prompt
+10. React ✅ on the video to download
 
-### Frame Status Flow
+### Shot Status Flow
 
-`PENDING` -> `POSTED` -> `SELECTED` -> `ANIM_READY` -> `ANIMATED`
+`PENDING` → `POSTED` → `SELECTED` → `ANIM_READY` → `ANIMATED`
 
 ### Thread Lookup
 
@@ -202,4 +231,4 @@ The bot stores the thread ID in `stories/.active_state.json`. If the thread can'
 
 ### State Persistence
 
-Active story state is saved to `stories/.active_state.json` so the bot recovers from restarts. Frame-level production state (status, selected images, video paths) is saved to `stories/<name>/assets.json`.
+Active story state is saved to `stories/.active_state.json` so the bot recovers from restarts. Shot-level production state (status, selected images, video paths) is saved to `stories/<name>/assets.json`.

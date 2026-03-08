@@ -2,10 +2,13 @@ import os
 import re
 import json
 import time
+import logging
 import requests
 from dotenv import load_dotenv
 
 load_dotenv()
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_CONFIG = {
     "voice_id": "",
@@ -84,7 +87,7 @@ def generate_voiceover(script_lines: list[str], story_dir: str, config: dict) ->
             break
         elif response.status_code == 429:
             wait = 2 ** (attempt + 1)
-            print(f"  Rate limited, retrying in {wait}s...")
+            logger.warning("Rate limited, retrying in %ds...", wait)
             time.sleep(wait)
         else:
             error_detail = response.text

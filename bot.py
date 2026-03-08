@@ -1,5 +1,6 @@
 import os
 import json
+import logging
 import discord
 import aiohttp
 from discord import app_commands
@@ -7,6 +8,12 @@ from dotenv import load_dotenv
 from openai import OpenAI
 
 load_dotenv()
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)s | %(message)s",
+)
+logger = logging.getLogger(__name__)
 
 DISCORD_TOKEN = os.getenv("DISCORD_TOKEN")
 OPENAI_KEY = os.getenv("OPENAI_API_KEY")
@@ -31,7 +38,7 @@ async def get_channel(channel_id: int):
         ch = await bot.fetch_channel(channel_id)
         return ch
     except Exception as e:
-        print(f"  [WARN] fetch_channel({channel_id}) failed: {e}")
+        logger.warning("fetch_channel(%s) failed: %s", channel_id, e)
         return None
 
 
@@ -41,33 +48,30 @@ async def find_story_thread(guild_id: str):
     if not story_info:
         return None, story_info
 
-    # Try direct ID lookup first
     thread = await get_channel(story_info["thread_id"])
     if thread:
         return thread, story_info
 
     # Fallback: search parent channel for thread by name
-    print(f"  [WARN] Thread {story_info['thread_id']} not in cache, searching channel...")
+    logger.warning("Thread %s not in cache, searching channel...", story_info['thread_id'])
     channel = await get_channel(int(CHANNEL_ID))
     if not channel:
         return None, story_info
 
     thread_name = f"autostory-{story_info['story_name']}"
-    # Check active threads
     for t in channel.threads:
         if t.name == thread_name:
             story_info["thread_id"] = t.id
             save_state()
-            print(f"  [OK] Found thread by name: {t.id}")
+            logger.info("Found thread by name: %s", t.id)
             return t, story_info
 
-    # Check archived threads
     try:
         async for t in channel.archived_threads():
             if t.name == thread_name:
                 story_info["thread_id"] = t.id
                 save_state()
-                print(f"  [OK] Found archived thread by name: {t.id}")
+                logger.info("Found archived thread by name: %s", t.id)
                 return t, story_info
     except Exception:
         pass
@@ -79,7 +83,7 @@ async def safe_defer(interaction: discord.Interaction, ephemeral: bool = False):
     """Defer with error handling for expired/already-acknowledged interactions."""
     try:
         if interaction.response.is_done():
-            return True  # Already acknowledged — followup still works
+            return True
         await interaction.response.defer(ephemeral=ephemeral)
         return True
     except (discord.NotFound, discord.HTTPException):
@@ -91,7 +95,6 @@ def get_story_info(guild_id: str):
     if guild_id in active_stories:
         return active_stories[guild_id]
 
-    # Try to recover from disk
     state_file = os.path.join("stories", ".active_state.json")
     if os.path.exists(state_file):
         with open(state_file) as f:
@@ -136,8 +139,9 @@ async def download_video(url: str, save_path: str):
                     f.write(await resp.read())
 
 
-def generate_animation_prompt(image_url: str, script_line: str, scene_insert: str) -> str:
+def generate_animation_prompt(image_url: str, beats: list[str], scene_insert: str) -> str:
     """Use GPT-4o Vision to generate a MidJourney animation prompt from the selected image."""
+    beats_text = "\n".join(beats)
     response = openai_client.chat.completions.create(
         model="gpt-4o",
         messages=[
@@ -159,7 +163,7 @@ def generate_animation_prompt(image_url: str, script_line: str, scene_insert: st
             {
                 "role": "user",
                 "content": [
-                    {"type": "text", "text": f"Script line: {script_line}\nShot spec: {scene_insert}\n\nDescribe the camera/subject motion for this scene:"},
+                    {"type": "text", "text": f"Script beats:\n{beats_text}\n\nShot spec: {scene_insert}\n\nDescribe the camera/subject motion for this scene:"},
                     {"type": "image_url", "image_url": {"url": image_url}},
                 ],
             },
@@ -186,22 +190,23 @@ active_stories = {}
 MAX_CONCURRENT = 3
 
 
-async def post_frame_prompt(thread, frame, total, sref_url, story_name, assets):
-    """Post a single frame prompt to the thread. Returns the sent message."""
-    idx = frame["index"]
-    mj_prompt = frame["mjPrompt"]
-    if sref_url:
+async def post_shot_prompt(thread, shot_asset, total, sref_url, story_name, assets):
+    """Post a single shot prompt to the thread. Returns the sent message."""
+    shot_num = shot_asset["shotNumber"]
+    mj_prompt = shot_asset["mjPrompt"]
+    if sref_url and "--sref" not in mj_prompt:
         mj_prompt += f" --sref {sref_url}"
 
     # Count progress
-    done = sum(1 for f in assets if f["status"] in ("SELECTED", "ANIM_READY", "ANIMATED"))
-    in_flight = sum(1 for f in assets if f["status"] == "POSTED")
+    done = sum(1 for s in assets if s["status"] in ("SELECTED", "ANIM_READY", "ANIMATED"))
+    in_flight = sum(1 for s in assets if s["status"] == "POSTED")
 
-    # Header line as plain text content (always visible even if embed fails)
-    header = f"**[Frame {idx + 1}/{total}]** {frame['frameId']} — _{frame['scriptLine']}_"
+    # Beats preview (first beat as the headline)
+    beats_preview = shot_asset["beats"][0] if shot_asset["beats"] else ""
+    header = f"**[Shot {shot_num}/{total}]** — _{beats_preview}_"
 
     embed = discord.Embed(
-        title=f"MidJourney Prompt",
+        title="MidJourney Prompt",
         color=0x2F3136,
     )
 
@@ -211,20 +216,24 @@ async def post_frame_prompt(thread, frame, total, sref_url, story_name, assets):
         embed.add_field(name="Prompt (1/2)", value=f"```{mj_prompt[:1000]}```", inline=False)
         embed.add_field(name="Prompt (2/2)", value=f"```{mj_prompt[1000:]}```", inline=False)
 
-    embed.set_footer(text=f"Queue: {in_flight + 1}/{MAX_CONCURRENT} | Done: {done}/{total} | Upscale your pick, react \u2705")
+    # Show all beats in the embed
+    beats_text = "\n".join(f"- {b}" for b in shot_asset["beats"])
+    if len(beats_text) <= 1024:
+        embed.add_field(name="Beats", value=beats_text, inline=False)
+
+    embed.set_footer(text=f"Queue: {in_flight + 1}/{MAX_CONCURRENT} | Done: {done}/{total} | React \u2705 on your pick")
 
     try:
         msg = await thread.send(content=header, embed=embed)
-        print(f"  [OK] Frame {idx} posted to thread {thread.id}, msg {msg.id}")
+        logger.info("Shot %d posted to thread %s, msg %s", shot_num, thread.id, msg.id)
     except Exception as e:
-        print(f"  [ERROR] Frame {idx} failed to post: {e}")
-        # Fallback: send as plain text if embed fails
+        logger.error("Shot %d failed to post: %s", shot_num, e)
         prompt_text = f"{header}\n\n```\n{mj_prompt}\n```"
         msg = await thread.send(content=prompt_text)
-        print(f"  [FALLBACK] Frame {idx} posted as plain text, msg {msg.id}")
+        logger.warning("Shot %d posted as plain text, msg %s", shot_num, msg.id)
 
-    frame["botPromptMessageId"] = str(msg.id)
-    frame["status"] = "POSTED"
+    shot_asset["botPromptMessageId"] = str(msg.id)
+    shot_asset["status"] = "POSTED"
     save_assets(story_name, assets)
     return msg
 
@@ -243,42 +252,39 @@ async def auto_post_next(guild_id: str):
     if not thread:
         return
 
-    # Check if all pending frames are done
-    pending = [f for f in assets if f["status"] == "PENDING"]
-    in_flight = sum(1 for f in assets if f["status"] == "POSTED")
+    pending = [s for s in assets if s["status"] == "PENDING"]
+    in_flight = sum(1 for s in assets if s["status"] == "POSTED")
 
     if not pending and in_flight == 0:
-        all_done = all(f["status"] in ("SELECTED", "ANIM_READY", "ANIMATED") for f in assets)
+        all_done = all(s["status"] in ("SELECTED", "ANIM_READY", "ANIMATED") for s in assets)
         if all_done:
             story_info["paced"] = False
-            await thread.send("All frames selected! Use `/story-animate-all` or click **Animate** on each image in MidJourney.")
+            await thread.send("All shots selected! Use `/story-animate-all` or animate each image in MidJourney.")
         return
 
     if not pending:
         return
 
-    # If sref just got set from frame 0, announce and fill up to MAX_CONCURRENT
     if sref_url and in_flight == 0:
-        await thread.send(f"Style DNA locked. Posting prompts with `--sref` applied...")
+        await thread.send("Style DNA locked. Posting prompts with `--sref` applied...")
 
     total = len(assets)
-    # Re-read assets since post_frame_prompt modifies them
     while True:
         assets = load_assets(story_name)
-        in_flight = sum(1 for f in assets if f["status"] == "POSTED")
+        in_flight = sum(1 for s in assets if s["status"] == "POSTED")
         if in_flight >= MAX_CONCURRENT:
             break
 
-        next_frame = None
-        for frame in assets:
-            if frame["status"] == "PENDING":
-                next_frame = frame
+        next_shot = None
+        for shot in assets:
+            if shot["status"] == "PENDING":
+                next_shot = shot
                 break
 
-        if not next_frame:
+        if not next_shot:
             break
 
-        await post_frame_prompt(thread, next_frame, total, sref_url, story_name, assets)
+        await post_shot_prompt(thread, next_shot, total, sref_url, story_name, assets)
 
 
 @bot.event
@@ -289,10 +295,10 @@ async def on_ready():
         await tree.sync(guild=guild)
     else:
         await tree.sync()
-    print(f"Bot ready: {bot.user}")
+    logger.info("Bot ready: %s", bot.user)
 
 
-# ── /story load ──────────────────────────────────────────────────────────────
+# ── /story-load ──────────────────────────────────────────────────────────────
 
 @tree.command(name="story-load", description="Load a story and create a production thread")
 @app_commands.describe(story_name="Name of the story folder under stories/")
@@ -310,13 +316,13 @@ async def story_load(interaction: discord.Interaction, story_name: str):
     with open(prompts_file) as f:
         scene_prompts = json.load(f)
 
-    # Initialize assets.json
+    # Initialize assets.json (shot-based)
     assets = []
     for sp in scene_prompts:
         assets.append({
-            "frameId": f"{story_name}_frame_{sp['index']:03d}",
-            "index": sp["index"],
-            "scriptLine": sp["scriptLine"],
+            "shotNumber": sp["shotNumber"],
+            "beats": sp["beats"],
+            "visualSummary": sp.get("visualSummary", ""),
             "mjPrompt": sp["mjPrompt"],
             "sceneInsert": sp.get("sceneInsert", ""),
             "botPromptMessageId": None,
@@ -329,13 +335,12 @@ async def story_load(interaction: discord.Interaction, story_name: str):
 
     guild_id = str(interaction.guild_id)
 
-    # Create thread in the channel
     channel = await get_channel(int(CHANNEL_ID))
     if not channel:
         await interaction.followup.send("Error: Channel not found. Check bot-config.json channel_id.", ephemeral=True)
         return
 
-    # Delete any existing autostory threads for this story (and old tracked thread)
+    # Clean up existing threads for this story
     thread_name = f"autostory-{story_name}"
     try:
         archived = [t async for t in channel.archived_threads()]
@@ -349,7 +354,7 @@ async def story_load(interaction: discord.Interaction, story_name: str):
             except Exception:
                 pass
 
-    # Also delete the previously tracked thread if it's a different name
+    # Also delete the previously tracked thread if different
     if guild_id in active_stories:
         old_thread_id = active_stories[guild_id].get("thread_id")
         if old_thread_id:
@@ -373,13 +378,13 @@ async def story_load(interaction: discord.Interaction, story_name: str):
     save_state()
 
     await interaction.followup.send(
-        f"Loaded **{len(assets)}** frames for `{story_name}`.\nThread: {thread.mention}"
+        f"Loaded **{len(assets)}** shots for `{story_name}`.\nThread: {thread.mention}"
     )
 
 
-# ── /story next ──────────────────────────────────────────────────────────────
+# ── /story-next ──────────────────────────────────────────────────────────────
 
-@tree.command(name="story-next", description="Post the next frame prompt in the story thread")
+@tree.command(name="story-next", description="Post the next shot prompt in the story thread")
 async def story_next(interaction: discord.Interaction):
     if not await safe_defer(interaction, ephemeral=True):
         return
@@ -396,24 +401,24 @@ async def story_next(interaction: discord.Interaction):
     sref_url = story_info.get("sref_url")
     assets = load_assets(story_name)
 
-    next_frame = None
-    for frame in assets:
-        if frame["status"] == "PENDING":
-            next_frame = frame
+    next_shot = None
+    for shot in assets:
+        if shot["status"] == "PENDING":
+            next_shot = shot
             break
 
-    if not next_frame:
-        await interaction.followup.send("All frames have been posted!", ephemeral=True)
+    if not next_shot:
+        await interaction.followup.send("All shots have been posted!", ephemeral=True)
         return
 
     total = len(assets)
-    await post_frame_prompt(thread, next_frame, total, sref_url, story_name, assets)
-    await interaction.followup.send(f"Posted Frame {next_frame['index'] + 1}/{total} in thread.", ephemeral=True)
+    await post_shot_prompt(thread, next_shot, total, sref_url, story_name, assets)
+    await interaction.followup.send(f"Posted Shot {next_shot['shotNumber']}/{total} in thread.", ephemeral=True)
 
 
-# ── /story post-all ──────────────────────────────────────────────────────────
+# ── /story-post-all ──────────────────────────────────────────────────────────
 
-@tree.command(name="story-post-all", description="Post all remaining frame prompts at once")
+@tree.command(name="story-post-all", description="Post all remaining shot prompts at once")
 async def story_post_all(interaction: discord.Interaction):
     if not await safe_defer(interaction, ephemeral=True):
         return
@@ -433,18 +438,18 @@ async def story_post_all(interaction: discord.Interaction):
     total = len(assets)
     posted = 0
 
-    for frame in assets:
-        if frame["status"] != "PENDING":
+    for shot in assets:
+        if shot["status"] != "PENDING":
             continue
-        await post_frame_prompt(thread, frame, total, sref_url, story_name, assets)
+        await post_shot_prompt(thread, shot, total, sref_url, story_name, assets)
         posted += 1
 
-    await interaction.followup.send(f"Posted {posted} frame prompts in thread. Batch generate them all!", ephemeral=True)
+    await interaction.followup.send(f"Posted {posted} shot prompts in thread.", ephemeral=True)
 
 
-# ── /story go (paced prompt workflow) ─────────────────────────────────────────
+# ── /story-go (paced prompt workflow) ─────────────────────────────────────────
 
-@tree.command(name="story-go", description="Start paced prompt flow — posts up to 3 at a time, auto-advances on ✅")
+@tree.command(name="story-go", description="Start paced prompt flow — posts up to 3 at a time, auto-advances on check")
 async def story_go(interaction: discord.Interaction):
     if not await safe_defer(interaction, ephemeral=True):
         return
@@ -461,44 +466,43 @@ async def story_go(interaction: discord.Interaction):
     sref_url = story_info.get("sref_url")
     assets = load_assets(story_name)
 
-    # Enable paced mode
     story_info["paced"] = True
 
-    pending = [f for f in assets if f["status"] == "PENDING"]
+    pending = [s for s in assets if s["status"] == "PENDING"]
     if not pending:
-        await interaction.followup.send("No pending frames to post.", ephemeral=True)
+        await interaction.followup.send("No pending shots to post.", ephemeral=True)
         return
 
     total = len(assets)
     posted = 0
 
     if not sref_url:
-        # No style ref yet — post only 1 frame so user can set the DNA
-        frame = pending[0]
-        await post_frame_prompt(thread, frame, total, sref_url, story_name, assets)
+        shot = pending[0]
+        await post_shot_prompt(thread, shot, total, sref_url, story_name, assets)
         posted = 1
         await interaction.followup.send(
-            f"Posted Frame {frame['index'] + 1} — this sets the style DNA for all other frames.\n"
+            f"Posted Shot {shot['shotNumber']} — this sets the style DNA.\n"
             f"`/imagine` it, upscale your pick, react ✅. Then I'll batch the rest with `--sref`.",
             ephemeral=True,
         )
     else:
-        # sref already set — post up to MAX_CONCURRENT
-        in_flight = sum(1 for f in assets if f["status"] == "POSTED")
-        for frame in pending:
+        in_flight = sum(1 for s in assets if s["status"] == "POSTED")
+        for shot in pending:
             if in_flight >= MAX_CONCURRENT:
                 break
-            await post_frame_prompt(thread, frame, total, sref_url, story_name, assets)
+            await post_shot_prompt(thread, shot, total, sref_url, story_name, assets)
             in_flight += 1
             posted += 1
 
-        remaining = sum(1 for f in assets if f["status"] == "PENDING")
+        remaining = sum(1 for s in assets if s["status"] == "PENDING")
         await interaction.followup.send(
             f"Paced mode ON — posted {posted} prompts ({remaining} queued). "
             f"React ✅ on your picks and I'll keep feeding you prompts.",
             ephemeral=True,
         )
 
+
+# ── /story-pause ──────────────────────────────────────────────────────────────
 
 @tree.command(name="story-pause", description="Pause the paced prompt flow")
 async def story_pause(interaction: discord.Interaction):
@@ -516,9 +520,9 @@ async def story_pause(interaction: discord.Interaction):
     await interaction.followup.send("Paced mode OFF. Use `/story-go` to resume.", ephemeral=True)
 
 
-# ── /story animate-all ───────────────────────────────────────────────────────
+# ── /story-animate-all ───────────────────────────────────────────────────────
 
-@tree.command(name="story-animate-all", description="Generate animation prompts for all selected frames via GPT-4o Vision")
+@tree.command(name="story-animate-all", description="Generate animation prompts for all selected shots via GPT-4o Vision")
 async def story_animate_all(interaction: discord.Interaction):
     if not await safe_defer(interaction):
         return
@@ -538,37 +542,38 @@ async def story_animate_all(interaction: discord.Interaction):
         await interaction.followup.send("Thread not found.", ephemeral=True)
         return
 
-    selected_frames = [f for f in assets if f["status"] == "SELECTED"]
-    if not selected_frames:
-        await interaction.followup.send("No SELECTED frames found. Select images first by reacting ✅ on them.")
+    selected = [s for s in assets if s["status"] == "SELECTED"]
+    if not selected:
+        await interaction.followup.send("No SELECTED shots found. Select images first by reacting ✅.")
         return
 
-    await interaction.followup.send(f"Generating animation prompts for {len(selected_frames)} frames...")
+    await interaction.followup.send(f"Generating animation prompts for {len(selected)} shots...")
 
-    for frame in selected_frames:
+    for shot_asset in selected:
         try:
             anim_prompt = generate_animation_prompt(
-                frame["selectedImageUrl"],
-                frame["scriptLine"],
-                frame.get("sceneInsert", ""),
+                shot_asset["selectedImageUrl"],
+                shot_asset.get("beats", []),
+                shot_asset.get("sceneInsert", ""),
             )
-            frame["animPrompt"] = anim_prompt
-            frame["status"] = "ANIM_READY"
+            shot_asset["animPrompt"] = anim_prompt
+            shot_asset["status"] = "ANIM_READY"
             save_assets(story_name, assets)
 
             await thread.send(
-                f"**[Frame {frame['index'] + 1}] `{frame['frameId']}`**\n"
+                f"**[Shot {shot_asset['shotNumber']}]**\n"
                 f"Animation prompt:\n```{anim_prompt}```\n"
                 f"Use your image as **Starting Frame** in MidJourney with this prompt. "
                 f"Then react ✅ on the video."
             )
         except Exception as e:
-            await thread.send(f"Error on `{frame['frameId']}`: {e}")
+            logger.error("Animation prompt error for shot %d: %s", shot_asset['shotNumber'], e)
+            await thread.send(f"Error on Shot {shot_asset['shotNumber']}: {e}")
 
-    await thread.send(f"Done — {len(selected_frames)} animation prompts generated. Batch animate them in MidJourney!")
+    await thread.send(f"Done — {len(selected)} animation prompts generated.")
 
 
-# ── /story status ────────────────────────────────────────────────────────────
+# ── /story-status ────────────────────────────────────────────────────────────
 
 @tree.command(name="story-status", description="Show production progress for the active story")
 async def story_status(interaction: discord.Interaction):
@@ -585,29 +590,29 @@ async def story_status(interaction: discord.Interaction):
     assets = load_assets(story_name)
 
     counts = {}
-    for frame in assets:
-        s = frame["status"]
+    for shot in assets:
+        s = shot["status"]
         counts[s] = counts.get(s, 0) + 1
 
-    lines = [f"**{story_name}** — {len(assets)} frames"]
+    lines = [f"**{story_name}** — {len(assets)} shots"]
     for status in ["PENDING", "POSTED", "SELECTED", "ANIM_READY", "ANIMATED"]:
         count = counts.get(status, 0)
         if count > 0:
             lines.append(f"  {status}: {count}")
 
     if story_info.get("sref_url"):
-        lines.append(f"\n  Style ref: set from frame 0")
+        lines.append(f"\n  Style ref: set from shot 1")
     if story_info.get("paced"):
         lines.append(f"  Paced mode: ON")
 
     await interaction.followup.send("\n".join(lines))
 
 
-# ── Reaction Handler (✅ selection + video capture) ──────────────────────────
+# ── Reaction Handler (check selection + video capture) ───────────────────────
 
 @bot.event
 async def on_raw_reaction_add(payload: discord.RawReactionActionEvent):
-    if str(payload.emoji) != "✅":
+    if str(payload.emoji) != "\u2705":
         return
     if payload.user_id == bot.user.id:
         return
@@ -639,42 +644,47 @@ async def on_raw_reaction_add(payload: discord.RawReactionActionEvent):
             video_url = attachment.url
             break
 
-    if video_url:
-        # ── Path B: Video capture (frame should be SELECTED or ANIM_READY) ──
-        current_frame = None
-        for frame in assets:
-            if frame["status"] in ("SELECTED", "ANIM_READY"):
-                current_frame = frame
-                break
+    # Helper: find shot by message ID, fall back to status-based matching
+    msg_id = str(payload.message_id)
 
-        if not current_frame:
-            await channel.send("No frame waiting for a video. Select an image first.")
+    def find_shot_by_msg(statuses):
+        """Match shot by botPromptMessageId first, fall back to first shot with matching status."""
+        for shot in assets:
+            if str(shot.get("botPromptMessageId")) == msg_id:
+                return shot
+        for shot in assets:
+            if shot["status"] in statuses:
+                return shot
+        return None
+
+    if video_url:
+        # ── Path B: Video capture ──
+        current = find_shot_by_msg(("SELECTED", "ANIM_READY"))
+
+        if not current:
+            await channel.send("No shot waiting for a video. Select an image first.")
             return
 
-        # Download video
         videos_dir = os.path.join("stories", story_name, "videos")
-        video_path = os.path.join(videos_dir, f"{current_frame['frameId']}.mp4")
+        video_path = os.path.join(videos_dir, f"shot_{current['shotNumber']:03d}.mp4")
 
-        await channel.send(f"Downloading video for `{current_frame['frameId']}`...")
+        await channel.send(f"Downloading video for Shot {current['shotNumber']}...")
 
         try:
             await download_video(video_url, video_path)
-            current_frame["animatedAssetUrl"] = video_path
-            current_frame["status"] = "ANIMATED"
+            current["animatedAssetUrl"] = video_path
+            current["status"] = "ANIMATED"
             save_assets(story_name, assets)
-            await channel.send(f"Video saved for `{current_frame['frameId']}`")
+            await channel.send(f"Video saved for Shot {current['shotNumber']}")
         except Exception as e:
+            logger.error("Video download error for shot %d: %s", current['shotNumber'], e)
             await channel.send(f"Error downloading video: {e}")
         return
 
-    # ── Path A: Image capture (frame should be POSTED) ──
-    current_frame = None
-    for frame in assets:
-        if frame["status"] == "POSTED":
-            current_frame = frame
-            break
+    # ── Path A: Image capture ──
+    current = find_shot_by_msg(("POSTED",))
 
-    if not current_frame:
+    if not current:
         return
 
     # Extract image URL
@@ -696,20 +706,19 @@ async def on_raw_reaction_add(payload: discord.RawReactionActionEvent):
         await channel.send("No image found on that message. React ✅ on a message with an image.")
         return
 
-    # Save image selection
-    current_frame["selectedImageUrl"] = image_url
-    current_frame["status"] = "SELECTED"
+    current["selectedImageUrl"] = image_url
+    current["status"] = "SELECTED"
     save_assets(story_name, assets)
 
-    # First selected image becomes the sref for all future frames
+    # First selected image becomes the sref for all future shots
     if story_info.get("sref_url") is None:
         story_info["sref_url"] = image_url
         save_state()
         await channel.send(
-            f"Image captured for `{current_frame['frameId']}` (set as style reference for future frames)."
+            f"Image captured for Shot {current['shotNumber']} (set as style reference for future shots)."
         )
     else:
-        await channel.send(f"Image captured for `{current_frame['frameId']}`.")
+        await channel.send(f"Image captured for Shot {current['shotNumber']}.")
 
     # Auto-post next prompt if paced mode is on
     await auto_post_next(guild_id)
@@ -719,9 +728,9 @@ async def on_raw_reaction_add(payload: discord.RawReactionActionEvent):
 
 if __name__ == "__main__":
     if not DISCORD_TOKEN:
-        print("Error: DISCORD_TOKEN not set in .env")
+        logger.error("DISCORD_TOKEN not set in .env")
         exit(1)
     if not CHANNEL_ID:
-        print("Error: channel_id not set in bot-config.json")
+        logger.error("channel_id not set in bot-config.json")
         exit(1)
     bot.run(DISCORD_TOKEN)

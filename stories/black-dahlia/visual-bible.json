@@ -1,46 +1,33 @@
 {
   "mainCharacter": {
     "name": "Elizabeth Short",
-    "description": "A young woman with dark, wavy hair, often seen in elegant 1940s attire. She is depicted without facial features, maintaining an air of mystery. Her presence is haunting, evoking a sense of tragedy and allure."
+    "description": "A young woman, 22, with dark hair styled in 1940s Hollywood glamour. She wears a black dress, fitting her nickname 'The Black Dahlia'. Her body is faceless, severed, and posed with arms raised in a grotesque salute."
   },
   "secondaryCharacters": [
     {
-      "name": "Robert 'Red' Manley",
-      "description": "A salesman in a 1940s suit, with a fedora hat. He has a non-descript face, often shown in a thoughtful or anxious posture."
-    },
-    {
-      "name": "Aggie Underwood",
-      "description": "A determined journalist with short hair, wearing a trench coat and holding a notepad. She is depicted in action, capturing the scene with intensity."
-    },
-    {
-      "name": "Mark Hansen",
-      "description": "A nightclub owner in a sleek suit, with slicked-back hair. He stands in dimly lit club settings, exuding an air of suspicion."
+      "name": "Red",
+      "description": "A salesman last seen with Elizabeth. He is faceless, wearing a suit typical of the 1940s, with a fedora casting a shadow over his features."
     },
     {
       "name": "George Hodel",
-      "description": "A doctor in a formal suit, often shown in shadowy, clinical environments. He has an enigmatic presence, adding to the mystery."
+      "description": "A doctor, faceless, often depicted in dimly lit rooms, with a shadowy presence. He wears a formal suit, suggesting a man of status."
     }
   ],
   "locations": [
     {
-      "name": "Vacant lot",
-      "description": "An empty, overgrown space with a sense of desolation. The morning light casts long shadows, creating an eerie atmosphere."
+      "name": "Vacant Lot",
+      "description": "An empty, overgrown area in Los Angeles, 1947. The ground is dusty, with sparse patches of grass and an eerie, desolate atmosphere."
     },
     {
-      "name": "Biltmore Hotel",
-      "description": "An opulent 1940s hotel lobby, with grand chandeliers and plush furnishings. The lighting is warm, yet the mood is tense."
-    },
-    {
-      "name": "Los Angeles streets",
-      "description": "Busy city streets of the 1940s, with vintage cars and bustling crowds. The scene is vibrant yet tinged with a sense of underlying darkness."
+      "name": "Los Angeles Examiner",
+      "description": "A bustling newsroom of the 1940s, filled with typewriters and ringing phones. The lighting is harsh, casting long shadows."
     }
   ],
   "props": [
-    "notepad",
-    "fedora hat",
-    "trench coat",
-    "vintage cars",
-    "letters"
+    "Manila envelope",
+    "Gasoline-cleaned belongings",
+    "Wiretap device",
+    "1940s telephone"
   ],
   "doNot": [
     "detailed faces",
